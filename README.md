@@ -296,7 +296,7 @@ Click the **cog** → **Settings…**. Categories run down the left and one page
 | MIDI | Off, listen on a port that already exists, or create a virtual port named Slide Colours. See [MIDI](#midi). Off by default |
 | Remote | Lets other programs recall scenes and switch the output over HTTP. See [Remote control](#remote-control). Off by default |
 | Updates | The version you're running, and check or install a newer one |
-| Settings file | **Save to file…** / **Load from file…** writes everything — connections, patch, lights, groups, scenes, MIDI signals, colour behaviour — to a `.json` you can keep or carry to another PC. Loading one replaces all current settings (it asks first, and tells you how many lights and groups the file contains) |
+| Settings file | **Save to file…** / **Load from file…** writes everything — connections, patch, lights, groups, scenes, MIDI signals, colour behaviour — to a `.json` you can keep or carry to another PC. Loading one replaces all current settings (it asks first, and tells you how many lights and groups the file contains). The path under those buttons opens the folder. **Reset all settings…** removes the lights, groups and scenes, and puts every other setting back to its default. The confirmation offers to save a copy first, or to reset straight away |
 
 ### Setting up your lights and groups
 
@@ -371,7 +371,7 @@ Each **signal** is one message and one action. The first match wins.
 |---|---|
 | Kind | Note on, note off, control change, or program change. A note-on with velocity 0 counts as note off |
 | Channel | Any channel, or one of 1–16 |
-| Number | The note, controller, or program, 0–127. A control change matches the controller number, not the value riding on it |
+| Number | Labelled **Note:**, **Controller:**, or **Program:** to match the kind. 0–127. A control change matches the controller number, not the value riding on it |
 | Action | Recall a scene, or turn the output on, off, or toggle it |
 
 ## Remote control

@@ -27,6 +27,13 @@ public class AppSettings
     public List<Fixture> Fixtures { get; set; } = new();
     public List<LightGroup> Groups { get; set; } = new();
 
+    /// <summary>
+    /// False only until the rig has been set up once. A brand-new install and a settings file from
+    /// before groups existed are both false and empty, so those get one starter light. After that
+    /// this stays true, and an empty rig — including one the user just reset — stays empty.
+    /// </summary>
+    public bool RigInitialised { get; set; }
+
     /// <summary>Saved looks that set every group at once. See <see cref="Scene"/>.</summary>
     public List<Scene> Scenes { get; set; } = new();
 
@@ -177,7 +184,9 @@ public class AppSettings
         Fixtures ??= new List<Fixture>();
         Groups ??= new List<LightGroup>();
 
-        if (Fixtures.Count == 0 && Groups.Count == 0)
+        // Seed once. A reset, or deleting every light, leaves both lists empty with this flag
+        // already set, and that has to stay empty rather than grow a new Stage wash on the next open.
+        if (!RigInitialised && Fixtures.Count == 0 && Groups.Count == 0)
         {
             var fixture = new Fixture
             {
@@ -193,6 +202,7 @@ public class AppSettings
                 Source = ColourSource == "screen" ? ColourSources.Screen : ColourSources.Slide,
             });
         }
+        RigInitialised = true;
 
         foreach (var group in Groups)
         {

@@ -395,7 +395,14 @@
                                     ToolTip="Replace all current settings with a previously saved .json file"/>
                         </StackPanel>
                         <TextBlock x:Name="SettingsPathText" Margin="4,8,0,0" Foreground="Gray"
-                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                   TextWrapping="Wrap"/>
+
+                        <Button x:Name="ResetButton" Content="Reset all settings…"
+                                Padding="10,5" Margin="0,16,0,0" HorizontalAlignment="Left"
+                                Click="Reset_Click"
+                                ToolTip="Remove the lights, groups and scenes, and put every other setting back to its default"/>
+                        <TextBlock Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                   Text="You can save a copy of the current settings, or reset straight away."/>
 
                         <TextBlock Margin="4,18,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap">
                             Free &amp; open-source under the MIT license.<LineBreak/>

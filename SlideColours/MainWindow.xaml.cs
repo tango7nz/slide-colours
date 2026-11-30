@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         {
             RebuildGroupPicker();
             RefreshScenePicker();
+            RefreshFavouriteButtons();
         });
 
         _slides.ConnectionChanged += connected => Dispatcher.BeginInvoke(() =>
@@ -504,6 +505,7 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
         RebuildGroupPicker();
         RefreshScenePicker();
+        RefreshFavouriteButtons();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)

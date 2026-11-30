@@ -688,34 +688,162 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void ShowSettingsFilePath() =>
-        SettingsPathText.Text = $"Currently using {AppSettings.CurrentFilePath}";
+    private void ShowSettingsFilePath()
+    {
+        string path = AppSettings.CurrentFilePath;
+        SettingsPathText.Inlines.Clear();
+        SettingsPathText.Inlines.Add("Currently using ");
+        var link = new Hyperlink(new Run(path))
+        {
+            Foreground = System.Windows.SystemColors.HotTrackBrush,
+            ToolTip = "Open the folder containing this file",
+        };
+        link.Click += (_, _) => OpenSettingsFolder(path);
+        SettingsPathText.Inlines.Add(link);
+    }
 
-    private void SaveToFile_Click(object sender, RoutedEventArgs e)
+    /// <summary>Opens Explorer on the folder that holds the settings file, with the file selected when it exists.</summary>
+    private static void OpenSettingsFolder(string path)
+    {
+        try
+        {
+            string? folder = Path.GetDirectoryName(path);
+            if (string.IsNullOrEmpty(folder))
+                return;
+
+            Directory.CreateDirectory(folder);
+            string argument = File.Exists(path)
+                ? $"/select,\"{path}\""
+                : $"\"{folder}\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", argument) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("settings folder", ex);
+        }
+    }
+
+    private void SaveToFile_Click(object sender, RoutedEventArgs e) =>
+        TryExportSettings("Save Slide Colours settings");
+
+    /// <summary>
+    /// Writes the settings currently on screen to a file the user picks. Returns false when the
+    /// fields don't validate, the dialog is cancelled, or the write fails — nothing was exported.
+    /// </summary>
+    private bool TryExportSettings(string dialogTitle)
     {
         // Write what's on screen, not what was last saved.
         if (!Apply())
-            return;
+            return false;
 
         var dialog = new SaveFileDialog
         {
-            Title = "Save Slide Colours settings",
+            Title = dialogTitle,
             FileName = $"SlideColours-settings-{DateTime.Now:yyyy-MM-dd}.json",
             DefaultExt = ".json",
             Filter = "Slide Colours settings (*.json)|*.json|All files (*.*)|*.*",
         };
         if (dialog.ShowDialog(this) != true)
-            return;
+            return false;
 
         try
         {
             _settings.SaveTo(dialog.FileName);
+            return true;
         }
         catch (Exception ex)
         {
             WpfMessageBox.Show(this, $"Couldn't save that file:\n\n{ex.Message}", "Slide Colours",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
         }
+    }
+
+    private void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        // One statement, and buttons that name the action. Yes/No cannot answer both "reset?"
+        // and "save a copy first?" at the same time.
+        switch (AskReset())
+        {
+            case ResetChoice.Cancel:
+                return;
+            case ResetChoice.SaveThenReset:
+                // Cancelling that save, or a failed write, leaves the current settings alone.
+                if (!TryExportSettings("Save current settings before resetting"))
+                    return;
+                break;
+        }
+
+        // RigInitialised stops MigrateRig from putting the starter light back. A reset clears the rig.
+        var defaults = new AppSettings { RigInitialised = true };
+        defaults.MigrateRig();
+        ReplaceSettings(defaults);
+    }
+
+    private enum ResetChoice { Cancel, SaveThenReset, ResetOnly }
+
+    private ResetChoice AskReset()
+    {
+        var choice = ResetChoice.Cancel;
+        var window = new Window
+        {
+            Title = "Slide Colours",
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            ResizeMode = ResizeMode.NoResize,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            Background = System.Windows.Media.Brushes.White,
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
+            FontSize = 12,
+        };
+
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Reset all settings. Lights, groups and scenes are removed, and every other setting goes back to its default.",
+            TextWrapping = TextWrapping.Wrap,
+            Width = 420,
+            Margin = new Thickness(20, 18, 20, 4),
+        });
+
+        var save = new Button
+        {
+            Content = "Save a copy, then reset",
+            Padding = new Thickness(12, 5, 12, 5),
+            Margin = new Thickness(0, 0, 8, 0),
+            IsDefault = true,
+        };
+        var reset = new Button
+        {
+            Content = "Reset without saving",
+            Padding = new Thickness(12, 5, 12, 5),
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            Padding = new Thickness(12, 5, 12, 5),
+            MinWidth = 80,
+            IsCancel = true,
+        };
+        save.Click += (_, _) => { choice = ResetChoice.SaveThenReset; window.DialogResult = true; };
+        reset.Click += (_, _) => { choice = ResetChoice.ResetOnly; window.DialogResult = true; };
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(20, 14, 20, 16),
+        };
+        buttons.Children.Add(save);
+        buttons.Children.Add(reset);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        window.Content = panel;
+
+        window.ShowDialog();
+        return choice;
     }
 
     private void LoadFromFile_Click(object sender, RoutedEventArgs e)
@@ -750,32 +878,57 @@ public partial class SettingsWindow : Window
         if (confirm != MessageBoxResult.OK)
             return;
 
-        // Where the pill sits belongs to this screen, not to the config — importing a position from
-        // another machine could drop it off-screen.
+        ReplaceSettings(loaded);
+    }
+
+    /// <summary>
+    /// Overwrites the live settings with <paramref name="incoming"/> and brings every service that
+    /// reads them back into line. The pill's on-screen position is kept: it belongs to this screen,
+    /// and a file from another machine could otherwise drop it off the edge.
+    /// </summary>
+    private void ReplaceSettings(AppSettings incoming)
+    {
         double left = _settings.WindowLeft, top = _settings.WindowTop;
-        _settings.CopyFrom(loaded);
+        _settings.CopyFrom(incoming);
         _settings.WindowLeft = left;
         _settings.WindowTop = top;
 
         _settings.Save();
-        _engine.ReloadRig();
-        _slides.ProPresenter.Reconnect();
-        _slides.Proclaim.Reconnect();
-        _screen.Restart();
-        _audio.Restart();
 
-        // The imported file carries its own remote settings, so the listener has to be brought into
-        // line here. Apply() can't do it afterwards: the fields below now match what was imported,
-        // so it sees nothing changed and leaves the server as it was.
-        _remote.Restart();
+        // The form is filled from the new settings before anything else, so a failure while the
+        // services restart cannot leave the window showing the values that were just replaced.
+        LoadFromSettings();
+        if (CategoryList.SelectedItem is ListBoxItem selected && selected.Tag is string key)
+            ShowCategory(key);
+
+        try
+        {
+            // A patch test still holds the fixtures that just went away.
+            _engine.StopPatchTest();
+            TestStatusText.Text = "";
+            _engine.ReloadRig();
+            _slides.ProPresenter.Reconnect();
+            _slides.Proclaim.Reconnect();
+            _screen.Restart();
+            _audio.Restart();
+
+            // The new settings carry their own remote and MIDI setup, so both have to be brought
+            // into line here. Apply() can't do it afterwards: the fields now match what was just
+            // loaded, so it sees nothing changed and leaves them as they were. MIDI off only stops
+            // listening; a Slide Colours loopback that already exists is left in place.
+            _remote.Restart();
+            _midi.Restart();
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("replace settings", ex);
+        }
+
+        ShowMidiStatus();
         if (_remote.Status is { } remoteProblem)
             WpfMessageBox.Show(this, remoteProblem, "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
-
-        _midi.Restart();
         if (_midi.Status is { } midiProblem)
             WpfMessageBox.Show(this, midiProblem, "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
-
-        LoadFromSettings();
     }
 
     private void Rig_Click(object sender, RoutedEventArgs e)
@@ -912,6 +1065,8 @@ public partial class SettingsWindow : Window
             MidiMapPanel.Children.Add(BuildMidiRow(map));
         MidiMapEmpty.Visibility = MidiMapPanel.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        MidiLastText.Text = "";
+        MidiLastText.Visibility = Visibility.Collapsed;
         ShowMidiStatus();
         _suspendMidi = false;
     }
@@ -1053,14 +1208,35 @@ public partial class SettingsWindow : Window
             channel.Items.Add(new WpfComboBoxItem { Tag = n.ToString(), Content = $"Ch {n}" });
         SelectByTag(channel, Math.Clamp(map.Channel, 0, 16).ToString());
 
+        string kindValue = MidiKinds.Normalise(map.Kind);
+        var numberLabel = new TextBlock
+        {
+            Text = NumberCaption(kindValue),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 6, 0),
+        };
         var number = new TextBox
         {
             Text = map.Number.ToString(),
-            Width = 42,
+            Width = 52,
             Margin = new Thickness(0, 2, 0, 2),
             VerticalContentAlignment = VerticalAlignment.Center,
-            ToolTip = "Note, controller or program number, 0–127. A note-on of velocity 0 counts as note-off.",
+            ToolTip = NumberToolTip(kindValue),
         };
+        kind.SelectionChanged += (_, _) =>
+        {
+            string selected = SelectedTag(kind);
+            numberLabel.Text = NumberCaption(selected);
+            number.ToolTip = NumberToolTip(selected);
+        };
+
+        var numberLine = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        numberLine.Children.Add(numberLabel);
+        numberLine.Children.Add(number);
 
         var action = new WpfComboBox { Margin = new Thickness(0, 2, 4, 2), MinWidth = 110 };
         foreach (string value in new[] { MidiActions.Scene, MidiActions.OutputOn, MidiActions.OutputOff, MidiActions.OutputToggle })
@@ -1084,7 +1260,7 @@ public partial class SettingsWindow : Window
 
         Grid.SetRow(kind, 0); Grid.SetColumn(kind, 0);
         Grid.SetRow(channel, 0); Grid.SetColumn(channel, 1);
-        Grid.SetRow(number, 0); Grid.SetColumn(number, 2);
+        Grid.SetRow(numberLine, 0); Grid.SetColumn(numberLine, 2);
         Grid.SetRow(action, 1); Grid.SetColumn(action, 0);
         Grid.SetRow(scene, 1); Grid.SetColumn(scene, 1);
         Grid.SetColumnSpan(scene, 1);
@@ -1093,12 +1269,20 @@ public partial class SettingsWindow : Window
 
         grid.Children.Add(kind);
         grid.Children.Add(channel);
-        grid.Children.Add(number);
+        grid.Children.Add(numberLine);
         grid.Children.Add(action);
         grid.Children.Add(scene);
         grid.Children.Add(remove);
 
-        var border = new Border { Child = grid, Margin = new Thickness(0, 0, 0, 4) };
+        // A line under each signal, so the two rows that belong together stay one group.
+        var border = new Border
+        {
+            Child = grid,
+            BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE1, 0xE1, 0xE1)),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 6, 0, 8),
+            Margin = new Thickness(0, 0, 0, 4),
+        };
         row.Kind = kind;
         row.Channel = channel;
         row.Number = number;
@@ -1112,6 +1296,21 @@ public partial class SettingsWindow : Window
         };
         return border;
     }
+
+    /// <summary>The label in front of the number. It follows the signal type selected beside it.</summary>
+    private static string NumberCaption(string kind) => kind switch
+    {
+        MidiKinds.ControlChange => "Controller:",
+        MidiKinds.Program => "Program:",
+        _ => "Note:",
+    };
+
+    private static string NumberToolTip(string kind) => kind switch
+    {
+        MidiKinds.ControlChange => "The controller number, 0–127. The value sent with it is ignored.",
+        MidiKinds.Program => "The program number, 0–127.",
+        _ => "The note number, 0–127. A note-on of velocity 0 counts as note-off.",
+    };
 
     private void FillSceneBox(WpfComboBox box, string selectedId)
     {
