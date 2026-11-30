@@ -19,11 +19,12 @@ public partial class App : System.Windows.Application
     private readonly CancellationTokenSource _cts = new();
     private AppSettings _settings = null!;
     private LightingEngine _engine = null!;
-    private ProPresenterClient _client = null!;
+    private SlideWatch _slides = null!;
     private ScreenColourSource _screen = null!;
     private AudioLevelSource _audio = null!;
     private UpdateService _update = null!;
     private RemoteControlServer _remote = null!;
+    private MidiControl _midi = null!;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -45,10 +46,11 @@ public partial class App : System.Windows.Application
         _engine = new LightingEngine(_settings) { Enabled = _settings.StartEnabled };
         _engine.Start();
 
-        _client = new ProPresenterClient(_settings);
-        _client.SlideImageReceived += _engine.OnSlideImage;
-        _client.SlideCleared += _engine.OnSlideCleared;
-        _ = _client.RunAsync(_cts.Token);
+        _slides = new SlideWatch(new ProPresenterClient(_settings), new ProclaimClient(_settings));
+        _slides.SlideImageReceived += _engine.OnSlideImage;
+        _slides.SlideCleared += _engine.OnSlideCleared;
+        _ = _slides.ProPresenter.RunAsync(_cts.Token);
+        _ = _slides.Proclaim.RunAsync(_cts.Token);
 
         _screen = new ScreenColourSource(_settings);
         _screen.ColourSampled += _engine.OnScreenColour;
@@ -72,7 +74,12 @@ public partial class App : System.Windows.Application
         _remote = new RemoteControlServer(_settings, _engine);
         _remote.Restart();
 
-        MainWindow = new MainWindow(_settings, _engine, _client, _screen, _audio, _update, _remote);
+        // Same for MIDI: off until a port is chosen. Creating the virtual port shells out to the
+        // Windows MIDI Services console, which returns as soon as the port exists.
+        _midi = new MidiControl(_settings, _engine);
+        _midi.Restart();
+
+        MainWindow = new MainWindow(_settings, _engine, _slides, _screen, _audio, _update, _remote, _midi);
         MainWindow.Show();
 
         // Check for a new version in the background (unless the user turned this off); the window
@@ -144,6 +151,9 @@ public partial class App : System.Windows.Application
         // Null when a second instance shut itself down before any of this was built.
         _cts.Cancel();
         _remote?.Dispose();
+        // Before the engine: a message arriving during shutdown must not recall a scene on the
+        // way down.
+        _midi?.Dispose();
         _screen?.Dispose();
         _audio?.Dispose();
         _engine?.Dispose();

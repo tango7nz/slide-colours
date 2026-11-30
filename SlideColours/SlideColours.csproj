@@ -10,7 +10,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>SlideColours</AssemblyName>
     <RootNamespace>SlideColours</RootNamespace>
-    <Version>1.4.1</Version>
+    <Version>1.5.0</Version>
     <ApplicationIcon>appicon.ico</ApplicationIcon>
   </PropertyGroup>
 
@@ -19,6 +19,7 @@
     <!-- WASAPI capture for the music-reactive breathe mode (see AudioLevelSource.cs). The Wasapi
          package is the lean slice of NAudio: device enumeration and capture, nothing else. -->
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="NAudio.Midi" Version="2.2.1" />
   </ItemGroup>
 
   <ItemGroup>

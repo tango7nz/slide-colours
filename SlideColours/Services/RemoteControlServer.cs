@@ -7,7 +7,7 @@ using SlideColours.Models;
 namespace SlideColours.Services;
 
 /// <summary>
-/// A tiny HTTP listener so Bitfocus Companion (Stream Deck) can recall scenes and toggle output.
+/// A tiny HTTP listener so another program — a Stream Deck, for example — can recall scenes and toggle output.
 ///
 /// Deliberately built on <see cref="TcpListener"/> rather than <c>HttpListener</c>: HttpListener
 /// needs an admin-registered URL ACL to accept anything but localhost, which would be a miserable
@@ -176,7 +176,7 @@ public sealed class RemoteControlServer : IDisposable
         {
             // Say who we are, so a wrong key is obviously different from a wrong address.
             await WriteAsync(stream, 401, "application/json",
-                Json(new { error = "unauthorised", hint = "add ?key=... from Settings → Remote control" }));
+                Json(new { error = "unauthorised", hint = "add ?key=... from Settings → Remote" }));
             return;
         }
 
@@ -327,7 +327,7 @@ public sealed class RemoteControlServer : IDisposable
             rows.Append($"<tr><td>Recall &ldquo;{WebEscape(scene.DisplayName)}&rdquo;</td><td><code>{WebEscape(url)}</code></td></tr>");
         }
         if (_settings.Scenes.Count == 0)
-            rows.Append("<tr><td colspan=\"2\"><em>No scenes yet — create them in Settings → Scenes.</em></td></tr>");
+            rows.Append("<tr><td colspan=\"2\"><em>No scenes yet — create them in Settings → Lights, then Scenes…</em></td></tr>");
 
         return $$"""
             <!doctype html><html><head><meta charset="utf-8"><title>Slide Colours remote control</title>
@@ -338,8 +338,8 @@ public sealed class RemoteControlServer : IDisposable
               td{border-bottom:1px solid #e3e3e8;padding:.4rem .8rem .4rem 0;vertical-align:top}
             </style></head><body>
             <h1>Slide Colours</h1>
-            <p>Remote control is running. Paste these into a Bitfocus Companion
-               <strong>Generic: HTTP Requests</strong> action (method <code>GET</code>).</p>
+            <p>Remote control is running. These can be used with a Stream Deck, or anything else
+               that can send a web request. Method is <code>GET</code>.</p>
             <table>{{rows}}
               <tr><td>Output on</td><td><code>http://{{host}}/output/on{{key}}</code></td></tr>
               <tr><td>Output off</td><td><code>http://{{host}}/output/off{{key}}</code></td></tr>

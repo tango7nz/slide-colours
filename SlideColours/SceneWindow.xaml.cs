@@ -182,7 +182,7 @@ public partial class SceneWindow : Window
         {
             GroupRows.Children.Add(new TextBlock
             {
-                Text = "No groups yet — add some in Settings → Lights & groups first.",
+                Text = "No groups yet — add some in Settings → Lights, then Lights & groups… first.",
                 Foreground = Brushes.Gray,
                 TextWrapping = TextWrapping.Wrap,
             });

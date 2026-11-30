@@ -243,17 +243,17 @@ public partial class RigWindow : Window
         if (SelectedGroup?.Pulse == PulseModes.Breathe)
         {
             GroupHintText.Text =
-                "Rides this group's brightness on the bass in the audio feed chosen in Settings. "
+                "Rides this group's brightness on the bass in the audio feed chosen in Settings → Breathe. "
                 + "The colour still comes from the source above — only the intensity moves.";
             return;
         }
 
         GroupHintText.Text = SelectedGroup?.Source switch
         {
-            ColourSources.Screen => "Samples the display chosen in Settings, continuously.",
+            ColourSources.Screen => "Samples the display chosen in Settings → Follow screen, continuously.",
             ColourSources.Manual => "Holds a fixed colour. Select this group in the main window and click a swatch to change it.",
             ColourSources.Off => "These lights are held at zero while other groups keep running.",
-            ColourSources.Slide => "Takes the dominant colour of each ProPresenter slide as it goes live.",
+            ColourSources.Slide => "Takes the dominant colour of each slide as it goes live, from ProPresenter or Proclaim.",
             _ => "",
         };
     }

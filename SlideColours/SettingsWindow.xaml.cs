@@ -17,32 +17,130 @@ public partial class SettingsWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly LightingEngine _engine;
-    private readonly ProPresenterClient _client;
+    private readonly SlideWatch _slides;
     private readonly ScreenColourSource _screen;
     private readonly AudioLevelSource _audio;
     private readonly UpdateService _update;
     private readonly RemoteControlServer _remote;
+    private readonly MidiControl _midi;
     private bool _loaded;
+    private bool _suspendMidi;
 
-    public SettingsWindow(AppSettings settings, LightingEngine engine, ProPresenterClient client,
-        ScreenColourSource screen, AudioLevelSource audio, UpdateService update, RemoteControlServer remote)
+    public SettingsWindow(AppSettings settings, LightingEngine engine, SlideWatch slides,
+        ScreenColourSource screen, AudioLevelSource audio, UpdateService update, RemoteControlServer remote,
+        MidiControl midi)
     {
         _settings = settings;
         _engine = engine;
-        _client = client;
+        _slides = slides;
         _screen = screen;
         _audio = audio;
         _update = update;
         _remote = remote;
+        _midi = midi;
 
         InitializeComponent();
+        // The list selects its first row while the window is built. Show that page again here in
+        // case the selection happened before the pages existed.
+        if (CategoryList.SelectedIndex < 0)
+            CategoryList.SelectedIndex = 0;
+        else if (CategoryList.SelectedItem is ListBoxItem selected && selected.Tag is string key)
+            ShowCategory(key);
+
         StartAudioMeter();
 
         VersionText.Text = $"Current version: {UpdateService.CurrentVersion.ToString(3)}";
         ShowUpdateState(_update.Available);
         ShowSettingsFilePath();
         LoadFromSettings();
+
+        // Once, not inside LoadFromSettings: that method runs again when a settings file is
+        // loaded, and a second subscription would handle every MIDI message twice.
+        _engine.TestFixtureChanged += OnTestFixtureChanged;
+        _midi.StateChanged += OnMidiStateChanged;
+        _midi.MessageReceived += OnMidiMessage;
+        Closed += (_, _) =>
+        {
+            // Without the name readout a running chase is just unexplained flashing, so stop it.
+            _engine.TestFixtureChanged -= OnTestFixtureChanged;
+            _midi.StateChanged -= OnMidiStateChanged;
+            _midi.MessageReceived -= OnMidiMessage;
+            _engine.StopPatchTest();
+        };
     }
+
+    private void CategoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (PageOutput == null)
+            return;
+
+        if (CategoryList.SelectedItem is not ListBoxItem item || item.Tag is not string key)
+        {
+            if (CategoryList.SelectedIndex < 0 && CategoryList.Items.Count > 0)
+                CategoryList.SelectedIndex = 0;
+            return;
+        }
+
+        ShowCategory(key);
+    }
+
+    /// <summary>
+    /// Save checks boxes on pages the user may not be looking at. Land on that page first, so the
+    /// message refers to something on screen.
+    /// </summary>
+    private void SelectCategory(string key)
+    {
+        foreach (var entry in CategoryList.Items)
+        {
+            if (entry is ListBoxItem item && (string?)item.Tag == key)
+            {
+                CategoryList.SelectedItem = item;
+                item.BringIntoView();
+                return;
+            }
+        }
+    }
+
+    private void ShowCategory(string key)
+    {
+        foreach (var (pageKey, page) in CategoryPages())
+            page.Visibility = pageKey == key ? Visibility.Visible : Visibility.Collapsed;
+
+        CategoryTitle.Text = key switch
+        {
+            "Output" => "DMX output",
+            "Lights" => "Lights, groups & scenes",
+            "Colour" => "Colour behaviour",
+            "Startup" => "Startup",
+            "Screen" => "Follow screen",
+            "Music" => "Breathe",
+            "ProPresenter" => "ProPresenter",
+            "Proclaim" => "Proclaim",
+            "MIDI" => "MIDI",
+            "Remote" => "Remote control",
+            "Updates" => "Updates",
+            "File" => "Settings file",
+            _ => "",
+        };
+
+        PageScroller?.ScrollToVerticalOffset(0);
+    }
+
+    private (string Key, UIElement Page)[] CategoryPages() =>
+    [
+        ("Output", PageOutput),
+        ("Lights", PageLights),
+        ("Colour", PageColour),
+        ("Startup", PageStartup),
+        ("Screen", PageScreen),
+        ("Music", PageMusic),
+        ("ProPresenter", PageProPresenter),
+        ("Proclaim", PageProclaim),
+        ("MIDI", PageMidi),
+        ("Remote", PageRemote),
+        ("Updates", PageUpdates),
+        ("File", PageFile),
+    ];
 
     /// <summary>
     /// Pushes every value from <see cref="_settings"/> into the controls. Called on open and again
@@ -56,6 +154,8 @@ public partial class SettingsWindow : Window
 
         HostBox.Text = _settings.ProPresenterHost;
         PortBox.Text = _settings.ProPresenterPort.ToString();
+        ProclaimHostBox.Text = _settings.ProclaimHost;
+        ProclaimPortBox.Text = _settings.ProclaimPort.ToString();
 
         SelectByTag(ProtocolBox, _settings.Protocol);
         TargetIpBox.Text = _settings.TargetIp;
@@ -88,18 +188,12 @@ public partial class SettingsWindow : Window
         RemotePortBox.Text = _settings.RemotePort.ToString();
         RemoteKeyBox.Text = _settings.RemoteKey;
 
+        LoadMidi();
+
         _loaded = true;
         UpdateSliderLabels();
         UpdateProtocolFields();
         UpdateRemoteFields();
-
-        _engine.TestFixtureChanged += OnTestFixtureChanged;
-        Closed += (_, _) =>
-        {
-            // Without the name readout a running chase is just unexplained flashing, so stop it.
-            _engine.TestFixtureChanged -= OnTestFixtureChanged;
-            _engine.StopPatchTest();
-        };
     }
 
     private static void SelectByTag(WpfComboBox box, string tag, string? fallbackTag = null)
@@ -225,7 +319,7 @@ public partial class SettingsWindow : Window
 
         if (!on)
         {
-            RemoteHintText.Inlines.Add("Off — nothing on the network can control this app.");
+            RemoteHintText.Inlines.Add("Off — nothing on the network can control this app. Turn it on to use it with a Stream Deck, or anything else that can send a web request.");
             return;
         }
 
@@ -237,7 +331,7 @@ public partial class SettingsWindow : Window
         // The key has to be on the index URL too, or the browser just gets a 401.
         string indexUrl = $"{url}/{suffix}";
 
-        RemoteHintText.Inlines.Add("Open ");
+        RemoteHintText.Inlines.Add("Can be used with a Stream Deck, or anything else that can send a web request.\nOpen ");
         // A half-typed port leaves the text unparseable, so fall back to plain text rather than throw.
         if (Uri.TryCreate(indexUrl, UriKind.Absolute, out var uri))
         {
@@ -250,7 +344,7 @@ public partial class SettingsWindow : Window
             RemoteHintText.Inlines.Add(indexUrl);
         }
 
-        RemoteHintText.Inlines.Add(" in a browser for the list of URLs to paste into Companion.\n");
+        RemoteHintText.Inlines.Add(" in a browser for the list of URLs to copy into that program.\n");
         RemoteHintText.Inlines.Add($"Recall a scene with {url}/scene/YourSceneName{suffix}");
         if (key.Length == 0)
             RemoteHintText.Inlines.Add("\n\nNo access key: anyone on this network can control the lights.");
@@ -372,7 +466,15 @@ public partial class SettingsWindow : Window
     {
         if (!int.TryParse(PortBox.Text.Trim(), out int port) || port < 1 || port > 65535)
         {
-            WpfMessageBox.Show(this, "Port must be a number between 1 and 65535.", "Slide Colours");
+            SelectCategory("ProPresenter");
+            WpfMessageBox.Show(this, "ProPresenter port must be a number between 1 and 65535.", "Slide Colours");
+            return false;
+        }
+
+        if (!int.TryParse(ProclaimPortBox.Text.Trim(), out int proclaimPort) || proclaimPort < 1 || proclaimPort > 65535)
+        {
+            SelectCategory("Proclaim");
+            WpfMessageBox.Show(this, "Proclaim port must be a number between 1 and 65535.", "Slide Colours");
             return false;
         }
 
@@ -382,6 +484,7 @@ public partial class SettingsWindow : Window
             universe = _settings.Universe;
         if (protocol == "sacn" && universe < 1)
         {
+            SelectCategory("Output");
             WpfMessageBox.Show(this, "sACN universes start at 1.", "Slide Colours");
             return false;
         }
@@ -396,15 +499,28 @@ public partial class SettingsWindow : Window
 
         if (!int.TryParse(RemotePortBox.Text.Trim(), out int remotePort) || remotePort < 1 || remotePort > 65535)
         {
+            SelectCategory("Remote");
             WpfMessageBox.Show(this, "The remote control port must be between 1 and 65535.", "Slide Colours");
+            return false;
+        }
+
+        if (!TryReadMidi(out string midiMode, out string midiPort, out var midiMaps, out string? midiError))
+        {
+            SelectCategory("MIDI");
+            WpfMessageBox.Show(this, midiError, "Slide Colours");
             return false;
         }
 
         bool endpointChanged = _settings.ProPresenterHost != HostBox.Text.Trim()
                             || _settings.ProPresenterPort != port;
+        bool proclaimChanged = _settings.ProclaimHost != ProclaimHostBox.Text.Trim()
+                            || _settings.ProclaimPort != proclaimPort;
         bool remoteChanged = _settings.RemoteEnabled != (RemoteEnabledCheck.IsChecked == true)
                           || _settings.RemotePort != remotePort
                           || _settings.RemoteKey != RemoteKeyBox.Text.Trim();
+        bool midiChanged = _settings.MidiMode != midiMode
+                        || _settings.MidiPortName != midiPort
+                        || !MidiMapsEqual(_settings.MidiMappings, midiMaps);
         bool displayChanged = _settings.CaptureDisplay != SelectedTag(CaptureDisplayBox);
 
         if (!int.TryParse(SelectedTag(AudioResponseBox), out int audioResponseMs))
@@ -412,6 +528,8 @@ public partial class SettingsWindow : Window
 
         _settings.ProPresenterHost = HostBox.Text.Trim();
         _settings.ProPresenterPort = port;
+        _settings.ProclaimHost = ProclaimHostBox.Text.Trim();
+        _settings.ProclaimPort = proclaimPort;
         _settings.Protocol = protocol;
         _settings.TargetIp = TargetIpBox.Text.Trim();
         _settings.Universe = universe;
@@ -432,6 +550,9 @@ public partial class SettingsWindow : Window
         _settings.RemoteEnabled = RemoteEnabledCheck.IsChecked == true;
         _settings.RemotePort = remotePort;
         _settings.RemoteKey = RemoteKeyBox.Text.Trim();
+        _settings.MidiMode = midiMode;
+        _settings.MidiPortName = midiPort;
+        _settings.MidiMappings = midiMaps;
         _settings.StartEnabled = StartEnabledCheck.IsChecked == true;
         _settings.StartupGroupId = SelectedTag(StartupGroupBox);
         _settings.StartupSceneId = SelectedTag(StartupSceneBox);
@@ -440,7 +561,9 @@ public partial class SettingsWindow : Window
         _settings.Save();
         _engine.ReloadRig();
         if (endpointChanged)
-            _client.Reconnect();
+            _slides.ProPresenter.Reconnect();
+        if (proclaimChanged)
+            _slides.Proclaim.Reconnect();
         if (displayChanged)
             _screen.Restart();
         if (remoteChanged)
@@ -448,6 +571,12 @@ public partial class SettingsWindow : Window
             _remote.Restart();
             if (_remote.Status is { } problem)
                 WpfMessageBox.Show(this, problem, "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        if (midiChanged)
+        {
+            _midi.Restart();
+            if (_midi.Status is { } midiProblem)
+                WpfMessageBox.Show(this, midiProblem, "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         return true;
@@ -495,7 +624,8 @@ public partial class SettingsWindow : Window
 
         if (_settings.Fixtures.Count == 0)
         {
-            WpfMessageBox.Show(this, "Add a light in Lights & groups first.", "Slide Colours");
+            SelectCategory("Lights");
+            WpfMessageBox.Show(this, "Add a light in Settings → Lights, then Lights & groups… first.", "Slide Colours");
             return;
         }
 
@@ -550,7 +680,12 @@ public partial class SettingsWindow : Window
 
         var dialog = new SceneWindow(_settings, _engine) { Owner = this };
         if (dialog.ShowDialog() == true)
+        {
             PopulateStartupScenes(keepSelection: true);
+            // Scene names and ids are what the signal rows offer. A deleted scene leaves the row
+            // pointing at nothing, which the dropdown has to show.
+            RefreshMidiSceneChoices();
+        }
     }
 
     private void ShowSettingsFilePath() =>
@@ -624,7 +759,8 @@ public partial class SettingsWindow : Window
 
         _settings.Save();
         _engine.ReloadRig();
-        _client.Reconnect();
+        _slides.ProPresenter.Reconnect();
+        _slides.Proclaim.Reconnect();
         _screen.Restart();
         _audio.Restart();
 
@@ -634,6 +770,10 @@ public partial class SettingsWindow : Window
         _remote.Restart();
         if (_remote.Status is { } remoteProblem)
             WpfMessageBox.Show(this, remoteProblem, "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        _midi.Restart();
+        if (_midi.Status is { } midiProblem)
+            WpfMessageBox.Show(this, midiProblem, "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
 
         LoadFromSettings();
     }
@@ -753,5 +893,243 @@ public partial class SettingsWindow : Window
     {
         if (Apply())
             DialogResult = true;
+    }
+
+    private void LoadMidi()
+    {
+        _suspendMidi = true;
+        PopulateMidiPorts();
+
+        MidiOffRadio.IsChecked = _settings.MidiMode == MidiModes.Off;
+        MidiPortRadio.IsChecked = _settings.MidiMode == MidiModes.Port;
+        MidiVirtualRadio.IsChecked = _settings.MidiMode == MidiModes.Virtual;
+        if (MidiOffRadio.IsChecked != true && MidiPortRadio.IsChecked != true && MidiVirtualRadio.IsChecked != true)
+            MidiOffRadio.IsChecked = true;
+        MidiPortBox.IsEnabled = MidiPortRadio.IsChecked == true;
+
+        MidiMapPanel.Children.Clear();
+        foreach (var map in _settings.MidiMappings)
+            MidiMapPanel.Children.Add(BuildMidiRow(map));
+        MidiMapEmpty.Visibility = MidiMapPanel.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        ShowMidiStatus();
+        _suspendMidi = false;
+    }
+
+    private void PopulateMidiPorts()
+    {
+        MidiPortBox.Items.Clear();
+        MidiPortBox.Items.Add(new WpfComboBoxItem { Tag = "", Content = "(choose a port)" });
+        foreach (string name in MidiControl.ListInputs())
+            MidiPortBox.Items.Add(new WpfComboBoxItem { Tag = name, Content = name });
+
+        string saved = _settings.MidiPortName ?? "";
+        if (saved.Length > 0 && !MidiPortBox.Items.Cast<WpfComboBoxItem>().Any(i => (string)i.Tag == saved))
+            MidiPortBox.Items.Add(new WpfComboBoxItem { Tag = saved, Content = $"{saved} (not connected)" });
+
+        SelectByTag(MidiPortBox, saved);
+    }
+
+    private void MidiSource_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suspendMidi || MidiPortBox == null)
+            return;
+        MidiPortBox.IsEnabled = MidiPortRadio.IsChecked == true;
+    }
+
+    private void MidiAdd_Click(object sender, RoutedEventArgs e)
+    {
+        var map = new MidiMapping();
+        if (_settings.Scenes.Count == 1)
+            map.SceneId = _settings.Scenes[0].Id;
+        MidiMapPanel.Children.Add(BuildMidiRow(map));
+        MidiMapEmpty.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowMidiStatus()
+    {
+        if (_midi.Status is { } problem)
+        {
+            MidiStatusText.Text = problem;
+            MidiStatusText.Foreground = System.Windows.Media.Brushes.OrangeRed;
+            return;
+        }
+
+        MidiStatusText.Text = _midi.Description;
+        MidiStatusText.Foreground = System.Windows.Media.Brushes.Gray;
+    }
+
+    private void OnMidiStateChanged() => Dispatcher.BeginInvoke(ShowMidiStatus);
+
+    private void OnMidiMessage(MidiMessage message) => Dispatcher.BeginInvoke(() =>
+    {
+        MidiLastText.Text = "Last signal: " + message.Describe();
+        MidiLastText.Visibility = Visibility.Visible;
+    });
+
+    /// <summary>Refills the scene dropdowns after the scene editor closes, keeping each row's pick.</summary>
+    private void RefreshMidiSceneChoices()
+    {
+        foreach (Border border in MidiMapPanel.Children)
+        {
+            if (border.Tag is not MidiRow row)
+                continue;
+            FillSceneBox(row.Scene, SelectedTag(row.Scene));
+        }
+    }
+
+    private bool TryReadMidi(out string mode, out string port, out List<MidiMapping> maps, out string? error)
+    {
+        mode = MidiVirtualRadio.IsChecked == true ? MidiModes.Virtual
+            : MidiPortRadio.IsChecked == true ? MidiModes.Port
+            : MidiModes.Off;
+        port = SelectedTag(MidiPortBox);
+        maps = new List<MidiMapping>();
+        error = null;
+
+        if (mode == MidiModes.Port && port.Length == 0)
+        {
+            error = "Choose a MIDI port to listen on.";
+            return false;
+        }
+
+        foreach (Border border in MidiMapPanel.Children)
+        {
+            if (border.Tag is not MidiRow row)
+                continue;
+
+            if (!int.TryParse(row.Number.Text.Trim(), out int number) || number < 0 || number > 127)
+            {
+                error = "Signal numbers run from 0 to 127. That's the note, controller or program number Proclaim sends.";
+                return false;
+            }
+
+            string action = SelectedTag(row.Action);
+            string sceneId = SelectedTag(row.Scene);
+            if (action == MidiActions.Scene && sceneId.Length == 0)
+            {
+                error = "Choose a scene for each signal, or pick Output on, Output off or Output toggle instead.";
+                return false;
+            }
+
+            maps.Add(new MidiMapping
+            {
+                Kind = SelectedTag(row.Kind),
+                Channel = int.TryParse(SelectedTag(row.Channel), out int channel) ? channel : 0,
+                Number = number,
+                Action = action,
+                SceneId = action == MidiActions.Scene ? sceneId : "",
+            });
+        }
+
+        return true;
+    }
+
+    private static bool MidiMapsEqual(List<MidiMapping> current, List<MidiMapping> edited)
+    {
+        if (current.Count != edited.Count)
+            return false;
+        for (int i = 0; i < current.Count; i++)
+        {
+            MidiMapping a = current[i], b = edited[i];
+            if (a.Kind != b.Kind || a.Channel != b.Channel || a.Number != b.Number
+                || a.Action != b.Action || a.SceneId != b.SceneId)
+                return false;
+        }
+        return true;
+    }
+
+    private Border BuildMidiRow(MidiMapping map)
+    {
+        var row = new MidiRow();
+        var kind = new WpfComboBox { Margin = new Thickness(0, 2, 4, 2), MinWidth = 110 };
+        foreach (string value in new[] { MidiKinds.NoteOn, MidiKinds.NoteOff, MidiKinds.ControlChange, MidiKinds.Program })
+            kind.Items.Add(new WpfComboBoxItem { Tag = value, Content = MidiKinds.Label(value) });
+        SelectByTag(kind, MidiKinds.Normalise(map.Kind));
+
+        var channel = new WpfComboBox { Margin = new Thickness(0, 2, 4, 2), MinWidth = 70 };
+        channel.Items.Add(new WpfComboBoxItem { Tag = "0", Content = "Any channel" });
+        for (int n = 1; n <= 16; n++)
+            channel.Items.Add(new WpfComboBoxItem { Tag = n.ToString(), Content = $"Ch {n}" });
+        SelectByTag(channel, Math.Clamp(map.Channel, 0, 16).ToString());
+
+        var number = new TextBox
+        {
+            Text = map.Number.ToString(),
+            Width = 42,
+            Margin = new Thickness(0, 2, 0, 2),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            ToolTip = "Note, controller or program number, 0–127. A note-on of velocity 0 counts as note-off.",
+        };
+
+        var action = new WpfComboBox { Margin = new Thickness(0, 2, 4, 2), MinWidth = 110 };
+        foreach (string value in new[] { MidiActions.Scene, MidiActions.OutputOn, MidiActions.OutputOff, MidiActions.OutputToggle })
+            action.Items.Add(new WpfComboBoxItem { Tag = value, Content = MidiActions.Label(value) });
+        SelectByTag(action, MidiActions.Normalise(map.Action));
+
+        var scene = new WpfComboBox { Margin = new Thickness(0, 2, 4, 2), MinWidth = 90 };
+        FillSceneBox(scene, map.SceneId);
+        scene.Visibility = MidiActions.Normalise(map.Action) == MidiActions.Scene ? Visibility.Visible : Visibility.Collapsed;
+        action.SelectionChanged += (_, _) =>
+            scene.Visibility = SelectedTag(action) == MidiActions.Scene ? Visibility.Visible : Visibility.Collapsed;
+
+        var remove = new Button { Content = "Remove", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 2, 0, 2) };
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        Grid.SetRow(kind, 0); Grid.SetColumn(kind, 0);
+        Grid.SetRow(channel, 0); Grid.SetColumn(channel, 1);
+        Grid.SetRow(number, 0); Grid.SetColumn(number, 2);
+        Grid.SetRow(action, 1); Grid.SetColumn(action, 0);
+        Grid.SetRow(scene, 1); Grid.SetColumn(scene, 1);
+        Grid.SetColumnSpan(scene, 1);
+        Grid.SetRow(remove, 1); Grid.SetColumn(remove, 2);
+        remove.HorizontalAlignment = HorizontalAlignment.Left;
+
+        grid.Children.Add(kind);
+        grid.Children.Add(channel);
+        grid.Children.Add(number);
+        grid.Children.Add(action);
+        grid.Children.Add(scene);
+        grid.Children.Add(remove);
+
+        var border = new Border { Child = grid, Margin = new Thickness(0, 0, 0, 4) };
+        row.Kind = kind;
+        row.Channel = channel;
+        row.Number = number;
+        row.Action = action;
+        row.Scene = scene;
+        border.Tag = row;
+        remove.Click += (_, _) =>
+        {
+            MidiMapPanel.Children.Remove(border);
+            MidiMapEmpty.Visibility = MidiMapPanel.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        return border;
+    }
+
+    private void FillSceneBox(WpfComboBox box, string selectedId)
+    {
+        box.Items.Clear();
+        box.Items.Add(new WpfComboBoxItem { Tag = "", Content = "(choose a scene)" });
+        foreach (var scene in _settings.Scenes)
+            box.Items.Add(new WpfComboBoxItem { Tag = scene.Id, Content = scene.DisplayName });
+        if (selectedId.Length > 0 && !box.Items.Cast<WpfComboBoxItem>().Any(i => (string)i.Tag == selectedId))
+            box.Items.Add(new WpfComboBoxItem { Tag = selectedId, Content = "(missing scene)" });
+        SelectByTag(box, selectedId);
+    }
+
+    private sealed class MidiRow
+    {
+        public WpfComboBox Kind = null!;
+        public WpfComboBox Channel = null!;
+        public TextBox Number = null!;
+        public WpfComboBox Action = null!;
+        public WpfComboBox Scene = null!;
     }
 }

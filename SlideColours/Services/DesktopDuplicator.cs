@@ -162,7 +162,7 @@ internal sealed unsafe class DesktopDuplicator : IDisposable
             if (!FindOutput(factory, deviceName, out adapter, out output, out var display))
                 throw new CaptureException(string.IsNullOrWhiteSpace(deviceName)
                     ? "No display available to capture."
-                    : $"Display '{deviceName}' isn't connected. Pick another one in Settings.");
+                    : $"Display '{deviceName}' isn't connected. Pick another one in Settings → Follow screen.");
             Display = display!;
 
             // The device must live on the adapter that drives this output, or duplication fails.

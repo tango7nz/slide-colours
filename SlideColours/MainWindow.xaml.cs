@@ -16,11 +16,12 @@ public partial class MainWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly LightingEngine _engine;
-    private readonly ProPresenterClient _client;
+    private readonly SlideWatch _slides;
     private readonly ScreenColourSource _screen;
     private readonly AudioLevelSource _audio;
     private readonly UpdateService _update;
     private readonly RemoteControlServer _remote;
+    private readonly MidiControl _midi;
 
     private bool _connected;
     private string? _captureStatus;
@@ -40,16 +41,18 @@ public partial class MainWindow : Window
     private static readonly WpfBrush ModeFaultBrush = new SolidColorBrush(WpfColor.FromRgb(0xFF, 0xB0, 0x3A));
     private static readonly WpfBrush SwatchNormalStroke = new SolidColorBrush(WpfColor.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
 
-    public MainWindow(AppSettings settings, LightingEngine engine, ProPresenterClient client,
-        ScreenColourSource screen, AudioLevelSource audio, UpdateService update, RemoteControlServer remote)
+    public MainWindow(AppSettings settings, LightingEngine engine, SlideWatch slides,
+        ScreenColourSource screen, AudioLevelSource audio, UpdateService update, RemoteControlServer remote,
+        MidiControl midi)
     {
         _settings = settings;
         _engine = engine;
-        _client = client;
+        _slides = slides;
         _screen = screen;
         _audio = audio;
         _update = update;
         _remote = remote;
+        _midi = midi;
 
         InitializeComponent();
         RestorePosition();
@@ -63,7 +66,7 @@ public partial class MainWindow : Window
             UpdateBadge.Visibility = Visibility.Visible);
 
         EnableToggle.IsChecked = _engine.Enabled;
-        _connected = _client.Connected;
+        _connected = _slides.Connected;
         _captureStatus = _screen.Status;
         _audioStatus = _audio.Status;
         RebuildGroupPicker();
@@ -75,7 +78,7 @@ public partial class MainWindow : Window
             RefreshScenePicker();
         });
 
-        _client.ConnectionChanged += connected => Dispatcher.BeginInvoke(() =>
+        _slides.ConnectionChanged += connected => Dispatcher.BeginInvoke(() =>
         {
             _connected = connected;
             RefreshModeButtons();
@@ -234,7 +237,7 @@ public partial class MainWindow : Window
         bool any = _settings.Scenes.Count > 0;
         ScenePicker.IsEnabled = any;
         ScenePicker.ToolTip = !any
-            ? "No scenes yet — create them in Settings → Scenes"
+            ? "No scenes yet — create them in Settings → Lights, then Scenes…"
             : live != null
                 ? $"The stage matches “{live.DisplayName}”"
                 : "Changed by hand — pick a scene to restore a saved look";
@@ -325,19 +328,20 @@ public partial class MainWindow : Window
             : _settings.Groups.FirstOrDefault(g => g.Id == groupId)?.DisplayName ?? "";
         bool hasGroup = groupId != null;
 
-        // Following slides is only possible while ProPresenter is connected. Screen capture needs
+        // Following slides needs ProPresenter or Proclaim to be answering. Screen capture needs
         // nothing but a display, so that button is always available.
         FollowSlideButton.IsEnabled = hasGroup && _connected;
-        // Only a fault if this group is actually relying on it — ProPresenter being closed while
+        // Only a fault if this group is actually relying on it — both programs being closed while
         // you're running on manual colours is a normal way to work, not a problem.
         Highlight(FollowSlideButton, source == ColourSources.Slide,
             !_connected && source == ColourSources.Slide);
+        string from = _slides.ConnectedFrom;
         FollowSlideButton.ToolTip = !hasGroup
-            ? "Add a group in Settings → Lights & groups"
+            ? "Add a group in Settings → Lights, then Lights & groups…"
             : !_connected
-                ? $"ProPresenter not connected ({_settings.ProPresenterHost}:{_settings.ProPresenterPort}) — slide following unavailable"
+                ? $"ProPresenter ({_settings.ProPresenterHost}:{_settings.ProPresenterPort}) and Proclaim ({_settings.ProclaimHost}:{_settings.ProclaimPort}) are not connected — slide following unavailable"
                 : source == ColourSources.Slide
-                    ? $"{group} is following the live slide"
+                    ? $"{group} is following the live slide" + (from.Length > 0 ? $" from {from}" : "")
                     : $"Click to match {group} to the live slide";
 
         FollowScreenButton.IsEnabled = hasGroup;
@@ -346,7 +350,7 @@ public partial class MainWindow : Window
         Highlight(FollowScreenButton, source == ColourSources.Screen, _captureStatus != null);
         FollowScreenButton.ToolTip = _captureStatus
             ?? (!hasGroup
-                ? "Add a group in Settings → Lights & groups"
+                ? "Add a group in Settings → Lights, then Lights & groups…"
                 : source == ColourSources.Screen
                     ? $"{group} is following {DisplayName()} live — animated backgrounds included"
                     : $"Click to match {group} to {DisplayName()}, continuously");
@@ -354,7 +358,7 @@ public partial class MainWindow : Window
         GroupOffButton.IsEnabled = hasGroup;
         Highlight(GroupOffButton, source == ColourSources.Off);
         GroupOffButton.ToolTip = !hasGroup
-            ? "Add a group in Settings → Lights & groups"
+            ? "Add a group in Settings → Lights, then Lights & groups…"
             : source == ColourSources.Off
                 ? $"{group} is held dark"
                 : $"Click to hold {group} dark — other groups keep running";
@@ -366,7 +370,7 @@ public partial class MainWindow : Window
         BreatheButton.IsEnabled = hasGroup;
         Highlight(BreatheButton, breathing, _audioStatus != null);
         BreatheButton.ToolTip = !hasGroup
-            ? "Add a group in Settings → Lights & groups"
+            ? "Add a group in Settings → Lights, then Lights & groups…"
             : breathing
                 ? _audioStatus ?? $"{group} is breathing with the music — click to hold it steady"
                 : $"Click to ride {group}'s brightness on the music — its colour still comes from the source on the left";
@@ -496,7 +500,7 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(_settings, _engine, _client, _screen, _audio, _update, _remote) { Owner = this };
+        var dialog = new SettingsWindow(_settings, _engine, _slides, _screen, _audio, _update, _remote, _midi) { Owner = this };
         dialog.ShowDialog();
         RebuildGroupPicker();
         RefreshScenePicker();

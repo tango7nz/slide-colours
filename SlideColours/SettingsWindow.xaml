@@ -2,375 +2,481 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:w="clr-namespace:System.Windows;assembly=PresentationFramework"
-        Title="Slide Colours — Settings"
-        Width="1240" SizeToContent="Height" ResizeMode="NoResize"
+        Title="Slide Colours — Settings" Icon="appicon.ico"
+        Width="920" Height="640" MinWidth="760" MinHeight="480"
         MaxHeight="{x:Static w:SystemParameters.MaximizedPrimaryScreenHeight}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        MaxWidth="{x:Static w:SystemParameters.MaximizedPrimaryScreenWidth}"
+        ResizeMode="CanResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="White" UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI" FontSize="12">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <!-- Three columns: the lights, what they follow on screen and in the music, then the
-         other programs this one talks to. Two columns had grown tall enough to scroll on a
-         laptop, which buries the Save button. -->
-    <Grid Margin="16">
+    <!-- Categories on the left, one page on the right, and the buttons pinned underneath so
+         Save stays put however tall a page gets. Every page stays in the tree: the audio meter
+         and the MIDI status keep updating while another category is showing. -->
+    <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="16"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="200"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Column 1: the lights, and how the app comes back up -->
-        <StackPanel Grid.Row="0" Grid.Column="0">
+        <Grid Grid.Row="0" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-            <GroupBox Header="DMX output" Padding="8">
+            <Border Grid.Row="0" BorderBrush="#FFE1E1E1" BorderThickness="0,0,0,1">
+                <TextBlock x:Name="CategoryTitle" FontSize="22" FontWeight="SemiBold"
+                           Foreground="#FF1A1A1A" Margin="28,18,28,14"/>
+            </Border>
+
+            <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" CanContentScroll="False"
+                          Padding="28,16,28,20">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
 
-                    <Label Grid.Row="0" Grid.Column="0" Content="Protocol:"/>
-                    <ComboBox Grid.Row="0" Grid.Column="1" x:Name="ProtocolBox" Margin="0,2"
-                              SelectionChanged="ProtocolBox_SelectionChanged">
-                        <ComboBoxItem Tag="artnet" Content="Art-Net (network)"/>
-                        <ComboBoxItem Tag="sacn" Content="sACN / E1.31 (network)"/>
-                        <ComboBoxItem Tag="enttec" Content="Enttec DMX USB Pro (serial)"/>
-                        <ComboBoxItem Tag="xpress" Content="Chauvet Xpress 512 (USB)"/>
-                    </ComboBox>
+                    <StackPanel x:Name="PageOutput">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                    <Label Grid.Row="1" Grid.Column="0" Content="Target IP:" x:Name="TargetIpLabel"/>
-                    <DockPanel Grid.Row="1" Grid.Column="1" x:Name="TargetIpPanel">
-                        <Button DockPanel.Dock="Right" x:Name="ScanButton" Content="Scan…" Width="64" Margin="6,2,0,2"
-                                Click="Scan_Click"
-                                ToolTip="Search the network for DMX nodes (Art-Net discovery)"/>
-                        <TextBox x:Name="TargetIpBox" Margin="0,2" VerticalContentAlignment="Center"
-                                 ToolTip="Leave blank to broadcast (Art-Net) or multicast (sACN)"/>
-                    </DockPanel>
+                            <Label Grid.Row="0" Grid.Column="0" Content="Protocol:"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="ProtocolBox" Margin="0,2"
+                                      SelectionChanged="ProtocolBox_SelectionChanged">
+                                <ComboBoxItem Tag="artnet" Content="Art-Net (network)"/>
+                                <ComboBoxItem Tag="sacn" Content="sACN / E1.31 (network)"/>
+                                <ComboBoxItem Tag="enttec" Content="Enttec DMX USB Pro (serial)"/>
+                                <ComboBoxItem Tag="xpress" Content="Chauvet Xpress 512 (USB)"/>
+                            </ComboBox>
 
-                    <Label Grid.Row="2" Grid.Column="0" Content="Universe:" x:Name="UniverseLabel"/>
-                    <TextBox Grid.Row="2" Grid.Column="1" x:Name="UniverseBox" Margin="0,2" VerticalContentAlignment="Center"
-                             ToolTip="Art-Net universes start at 0, sACN universes start at 1"/>
+                            <Label Grid.Row="1" Grid.Column="0" Content="Target IP:" x:Name="TargetIpLabel"/>
+                            <DockPanel Grid.Row="1" Grid.Column="1" x:Name="TargetIpPanel">
+                                <Button DockPanel.Dock="Right" x:Name="ScanButton" Content="Scan…" Width="64" Margin="6,2,0,2"
+                                        Click="Scan_Click"
+                                        ToolTip="Search the network for DMX nodes (Art-Net discovery)"/>
+                                <TextBox x:Name="TargetIpBox" Margin="0,2" VerticalContentAlignment="Center"
+                                         ToolTip="Leave blank to broadcast (Art-Net) or multicast (sACN)"/>
+                            </DockPanel>
 
-                    <Label Grid.Row="3" Grid.Column="0" Content="COM port:" x:Name="ComPortLabel"/>
-                    <ComboBox Grid.Row="3" Grid.Column="1" x:Name="ComPortBox" Margin="0,2" IsEditable="True"/>
+                            <Label Grid.Row="2" Grid.Column="0" Content="Universe:" x:Name="UniverseLabel"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="UniverseBox" Margin="0,2" VerticalContentAlignment="Center"
+                                     ToolTip="Art-Net universes start at 0, sACN universes start at 1"/>
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" x:Name="XpressNote"
-                               Margin="4,6,0,2" Foreground="Gray" TextWrapping="Wrap" Visibility="Collapsed"
-                               Text="The Chauvet Xpress 512 plugged into this PC. One universe, channels 1–512. Close ShowXpress before sending — only one program can use the box."/>
+                            <Label Grid.Row="3" Grid.Column="0" Content="COM port:" x:Name="ComPortLabel"/>
+                            <ComboBox Grid.Row="3" Grid.Column="1" x:Name="ComPortBox" Margin="0,2" IsEditable="True"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" x:Name="XpressNote"
+                                       Margin="4,6,0,2" Foreground="Gray" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Text="The Chauvet Xpress 512 plugged into this PC. One universe, channels 1–512. Close ShowXpress before sending — only one program can use the box."/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageLights" Visibility="Collapsed">
+                        <UniformGrid Columns="2">
+                            <Button x:Name="RigButton" Content="Lights &amp; groups…"
+                                    Padding="10,5" Margin="0,0,4,0" Click="Rig_Click"
+                                    ToolTip="Name each light, patch its channel, and build the groups that drive them"/>
+                            <Button x:Name="ScenesButton" Content="Scenes…"
+                                    Padding="10,5" Margin="4,0,0,0" Click="Scenes_Click"
+                                    ToolTip="Save named looks that set every group at once"/>
+                        </UniformGrid>
+
+                        <TextBlock x:Name="RigSummaryText" Foreground="Gray" Margin="4,8,0,0" TextWrapping="Wrap"/>
+
+                        <TextBlock Margin="4,10,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                   Text="A group is a set of lights that share one job: follow the slide, follow a screen, hold a colour, or stay dark. Every group runs at the same time, so the wash can follow the screen while the front lights stay on a colour you picked."/>
+                        <TextBlock Margin="4,8,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                   Text="A scene remembers what every group is doing — its source, its colour, and whether it breathes with the music — and recalls that whole look in one click from the main window, from MIDI, or from remote control. Build the lights and groups first, then save the looks you want to come back to."/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageColour" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="40"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Content="Fade time (ms):"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="FadeBox" Margin="0,2" VerticalContentAlignment="Center"
+                                     ToolTip="How long a slide change takes to fade. Follow screen uses its own smoothing setting instead."/>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Brightness:"/>
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="BrightnessSlider" Minimum="0" Maximum="100"
+                                    VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" x:Name="BrightnessValue" VerticalAlignment="Center" TextAlignment="Right"/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Content="Saturation boost:"/>
+                            <Slider Grid.Row="2" Grid.Column="1" x:Name="SaturationSlider" Minimum="0" Maximum="100"
+                                    VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" x:Name="SaturationValue" VerticalAlignment="Center" TextAlignment="Right"/>
+
+                            <CheckBox Grid.Row="3" Grid.ColumnSpan="3" x:Name="FullBrightnessCheck" Margin="4,8,0,2">
+                                <TextBlock Text="Always output colours at full intensity (recommended for stage wash)"
+                                           TextWrapping="Wrap"/>
+                            </CheckBox>
+
+                            <Label Grid.Row="4" Grid.Column="0" Content="No colour found:"/>
+                            <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" x:Name="FallbackBox" Margin="0,2"
+                                      ToolTip="What to do when the slide or screen is black &amp; white with no dominant colour">
+                                <ComboBoxItem Tag="keep" Content="Keep the last colour"/>
+                                <ComboBoxItem Tag="off" Content="Fade lights to off"/>
+                                <ComboBoxItem Tag="white" Content="Fade to warm white"/>
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageStartup" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <CheckBox Grid.Row="0" Grid.ColumnSpan="2" x:Name="StartEnabledCheck" Margin="4,2,0,4"
+                                      Content="Turn lighting control on when the app starts"/>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Selected group:"/>
+                            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="StartupGroupBox" Margin="0,2"
+                                      ToolTip="Which group the main window's controls act on when the app opens. Every group still runs on its own source either way."/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Content="Recall scene:"/>
+                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="StartupSceneBox" Margin="0,2"
+                                      ToolTip="A scene to apply on launch, so every service opens on the same look regardless of how the last one ended"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageScreen" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Content="Display:"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CaptureDisplayBox" Margin="0,2"
+                                      ToolTip="The screen to sample. Pick the one showing the audience/main output."/>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Smoothing (ms):"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="SmoothingBox" Margin="0,2" VerticalContentAlignment="Center"
+                                     ToolTip="How quickly the lights chase the picture. Higher is calmer, lower is snappier."/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Content="Sample rate:"/>
+                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="CaptureFpsBox" Margin="0,2"
+                                      ToolTip="Frames per second sampled from the display">
+                                <ComboBoxItem Tag="15" Content="15 per second (lightest)"/>
+                                <ComboBoxItem Tag="30" Content="30 per second (recommended)"/>
+                                <ComboBoxItem Tag="60" Content="60 per second (smoothest)"/>
+                            </ComboBox>
+
+                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                       Text="Samples the screen itself, so animated and video backgrounds drive the lights. The display must be connected and awake — it won't capture a projector that's switched off."/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageMusic" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="46"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Content="Listen to:"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioDeviceBox" Margin="0,2"
+                                      SelectionChanged="AudioDevice_Changed"
+                                      ToolTip="A line feed from the sound desk is much the best input — you choose what's in it."/>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Silence below:"/>
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="AudioGateSlider" Minimum="-80" Maximum="-20"
+                                    VerticalAlignment="Center" ValueChanged="AudioGate_Changed"
+                                    ToolTip="Anything quieter than this counts as silence. Raise it until talking no longer moves the meter."/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" x:Name="AudioGateValue" VerticalAlignment="Center"
+                                       TextAlignment="Right"/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Content="Settle time:"/>
+                            <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioResponseBox" Margin="0,2"
+                                      ToolTip="How long the lights take to fall back after a beat. They always rise quickly.">
+                                <ComboBoxItem Tag="250" Content="Snappy (250 ms)"/>
+                                <ComboBoxItem Tag="400" Content="Musical (400 ms) — recommended"/>
+                                <ComboBoxItem Tag="700" Content="Gentle (700 ms)"/>
+                            </ComboBox>
+
+                            <Label Grid.Row="3" Grid.Column="0" Content="Bass level:"/>
+                            <ProgressBar Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioMeter"
+                                         Height="14" Minimum="0" Maximum="100" Margin="0,6"/>
+
+                            <TextBlock Grid.Row="4" Grid.ColumnSpan="3" x:Name="AudioStatusText" Margin="4,6,0,0"
+                                       TextWrapping="Wrap"/>
+
+                            <TextBlock Grid.Row="5" Grid.ColumnSpan="3" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                       Text="Only the bass is measured, so speech barely registers — but a feed from the desk carrying just the band beats any microphone. Turn breathing on per group in Lights → Lights &amp; groups…, and save it into a scene so the songs move and the message doesn't."/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageProPresenter" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Content="Host:"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="HostBox" Margin="0,2" VerticalContentAlignment="Center"/>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Port:"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="PortBox" Margin="0,2" VerticalContentAlignment="Center"/>
+
+                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                       Text="In ProPresenter: Preferences → Network → Enable Network. Use the port shown there."/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageProclaim" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Content="Host:"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="ProclaimHostBox" Margin="0,2" VerticalContentAlignment="Center"
+                                     ToolTip="The computer running Proclaim. 127.0.0.1 when it is this one."/>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Port:"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="ProclaimPortBox" Margin="0,2" VerticalContentAlignment="Center"
+                                     ToolTip="Proclaim's local remote port. It is 52195, and Proclaim does not let you change it."/>
+
+                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                       Text="In Proclaim: Settings → Remote → Enable. Follow slide only watches the slides, so the remote password is not used. Nothing On Air is normal — the lights fall back until a slide is showing. Quick screens such as a blank or a logo do the same. A moving video still needs Follow screen, because this only receives a still of the slide."/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageMidi" Visibility="Collapsed">
+                        <TextBlock Margin="4,0,0,6" Foreground="Gray" TextWrapping="Wrap"
+                                   Text="Proclaim sends a MIDI signal when a service item with a lighting signal is shown. Map each signal to a scene, or to the output switch."/>
+
+                        <RadioButton x:Name="MidiOffRadio" GroupName="MidiSource" Content="Off" Margin="4,2,0,0"
+                                     Checked="MidiSource_Changed"/>
+                        <RadioButton x:Name="MidiPortRadio" GroupName="MidiSource" Content="Listen on an existing port" Margin="4,4,0,0"
+                                     Checked="MidiSource_Changed"/>
+                        <ComboBox x:Name="MidiPortBox" Margin="22,2,0,0"/>
+
+                        <RadioButton x:Name="MidiVirtualRadio" GroupName="MidiSource" Margin="4,6,0,0"
+                                     Checked="MidiSource_Changed">
+                            <TextBlock Text="Create a virtual port named Slide Colours" TextWrapping="Wrap"/>
+                        </RadioButton>
+                        <TextBlock Margin="22,2,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                   Text="Proclaim sends to Slide Colours (A). This app listens on Slide Colours (B). Restart Proclaim the first time the port appears — it only looks for MIDI devices when it starts."/>
+
+                        <TextBlock x:Name="MidiStatusText" Margin="4,6,0,0" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="MidiLastText" Margin="4,2,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                   Visibility="Collapsed"/>
+
+                        <TextBlock Margin="4,10,0,4" Text="Signals"/>
+                        <StackPanel x:Name="MidiMapPanel"/>
+                        <TextBlock x:Name="MidiMapEmpty" Margin="4,0,0,4" Foreground="Gray"
+                                   Text="No signals yet. Add one for each lighting scene in Proclaim."/>
+                        <Button x:Name="MidiAddButton" Content="Add signal" HorizontalAlignment="Left"
+                                Padding="10,4" Margin="0,2,0,0" Click="MidiAdd_Click"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageRemote" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <CheckBox Grid.Row="0" Grid.ColumnSpan="2" x:Name="RemoteEnabledCheck" Margin="4,2,0,4"
+                                      Checked="RemoteEnabled_Changed" Unchecked="RemoteEnabled_Changed">
+                                <TextBlock Text="Let other programs recall scenes and switch the output" TextWrapping="Wrap"/>
+                            </CheckBox>
+
+                            <Label Grid.Row="1" Grid.Column="0" Content="Port:" x:Name="RemotePortLabel"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="RemotePortBox" Margin="0,2"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="The port other programs connect to. 7373 unless something else is using it."/>
+
+                            <Label Grid.Row="2" Grid.Column="0" Content="Access key:" x:Name="RemoteKeyLabel"/>
+                            <DockPanel Grid.Row="2" Grid.Column="1" x:Name="RemoteKeyPanel" Margin="0,2">
+                                <Button DockPanel.Dock="Right" x:Name="RemoteKeyButton" Content="New" Width="52"
+                                        Margin="6,0,0,0" Click="RemoteKey_Click"
+                                        ToolTip="Generate a new key. Anything using the old URL will need the new one."/>
+                                <TextBox x:Name="RemoteKeyBox" VerticalContentAlignment="Center"
+                                         ToolTip="Required as ?key=… on every request. Clear it to allow anyone on the network to control the lights."/>
+                            </DockPanel>
+
+                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" x:Name="RemoteHintText" Margin="4,6,0,0"
+                                       Foreground="Gray" TextWrapping="Wrap"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageUpdates" Visibility="Collapsed">
+                        <TextBlock x:Name="VersionText" Foreground="Gray" Margin="4,0,0,0"/>
+                        <CheckBox x:Name="AutoCheckUpdatesCheck" Margin="4,8,0,0"
+                                  Content="Automatically check for updates on startup"/>
+                        <TextBlock x:Name="UpdateStatusText" Margin="4,6,0,0" TextWrapping="Wrap"
+                                   Visibility="Collapsed"/>
+                        <TextBlock x:Name="ReleaseNotesText" Margin="4,4,0,0" Visibility="Collapsed">
+                            <Hyperlink x:Name="ReleaseNotesLink" RequestNavigate="Hyperlink_RequestNavigate">
+                                View release notes
+                            </Hyperlink>
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="CheckUpdateButton" Content="Check for updates"
+                                    Padding="10,5" Click="CheckUpdate_Click"/>
+                            <Button x:Name="InstallUpdateButton" Content="Install update"
+                                    Padding="10,5" Margin="8,0,0,0" Visibility="Collapsed" Click="InstallUpdate_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageFile" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SaveToFileButton" Content="Save to file…"
+                                    Padding="10,5" Margin="0,0,8,0" Click="SaveToFile_Click"
+                                    ToolTip="Write these settings, lights and groups to a .json file you can keep or copy to another PC"/>
+                            <Button x:Name="LoadFromFileButton" Content="Load from file…"
+                                    Padding="10,5" Click="LoadFromFile_Click"
+                                    ToolTip="Replace all current settings with a previously saved .json file"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SettingsPathText" Margin="4,8,0,0" Foreground="Gray"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+
+                        <TextBlock Margin="4,18,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap">
+                            Free &amp; open-source under the MIT license.<LineBreak/>
+                            <Hyperlink NavigateUri="https://github.com/tango7nz/slide-colours"
+                                       RequestNavigate="Hyperlink_RequestNavigate">Help and Feedback</Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
 
                 </Grid>
-            </GroupBox>
+            </ScrollViewer>
+        </Grid>
 
-            <!-- The rig is its own thing, not a property of the DMX endpoint. Giving the two
-                 editors a full-width row apiece stops them being crushed against the summary. -->
-            <GroupBox Header="Lights, groups &amp; scenes" Padding="8" Margin="0,10,0,0">
-                <StackPanel>
-                    <UniformGrid Columns="2">
-                        <Button x:Name="RigButton" Content="Lights &amp; groups…"
-                                Padding="10,5" Margin="0,0,4,0" Click="Rig_Click"
-                                ToolTip="Name each light, patch its channel, and build the groups that drive them"/>
-                        <Button x:Name="ScenesButton" Content="Scenes…"
-                                Padding="10,5" Margin="4,0,0,0" Click="Scenes_Click"
-                                ToolTip="Save named looks that set every group at once"/>
-                    </UniformGrid>
+        <Border Grid.Row="0" Grid.Column="0" Background="#FFF5F5F5"
+                BorderBrush="#FFE1E1E1" BorderThickness="0,0,1,0">
+            <ListBox x:Name="CategoryList" BorderThickness="0" Background="Transparent" Padding="0,8,0,8"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     HorizontalContentAlignment="Stretch"
+                     SelectionChanged="CategoryList_SelectionChanged">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Grid Height="36" Background="Transparent">
+                                        <Border x:Name="Bd" Background="Transparent"/>
+                                        <Border x:Name="Accent" Width="3" HorizontalAlignment="Left" Background="Transparent"/>
+                                        <ContentPresenter Margin="18,0,12,0" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#14000000"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#FFE5EFFC"/>
+                                            <Setter TargetName="Accent" Property="Background" Value="#FF3A6FF0"/>
+                                        </Trigger>
+                                        <MultiTrigger>
+                                            <MultiTrigger.Conditions>
+                                                <Condition Property="IsSelected" Value="True"/>
+                                                <Condition Property="IsMouseOver" Value="True"/>
+                                            </MultiTrigger.Conditions>
+                                            <Setter TargetName="Bd" Property="Background" Value="#FFD6E6FA"/>
+                                        </MultiTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
 
-                    <TextBlock x:Name="RigSummaryText" Foreground="Gray" Margin="4,8,0,0" TextWrapping="Wrap"/>
+                <ListBoxItem Tag="Output" Content="Output"/>
+                <ListBoxItem Tag="Lights" Content="Lights"/>
+                <ListBoxItem Tag="Colour" Content="Colour"/>
+                <ListBoxItem Tag="Startup" Content="Startup"/>
+                <ListBoxItem Tag="Screen" Content="Follow screen"/>
+                <ListBoxItem Tag="Music" Content="Breathe"/>
+                <ListBoxItem Tag="ProPresenter" Content="ProPresenter"/>
+                <ListBoxItem Tag="Proclaim" Content="Proclaim"/>
+                <ListBoxItem Tag="MIDI" Content="MIDI"/>
+                <ListBoxItem Tag="Remote" Content="Remote"/>
+                <ListBoxItem Tag="Updates" Content="Updates"/>
+                <ListBoxItem Tag="File" Content="Settings file"/>
+            </ListBox>
+        </Border>
 
-                    <TextBlock Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
-                               Text="Every group runs at once with its own source, so one set of lights can follow the screen while another holds a colour. A scene saves what they're all doing as a look you can recall in one click."/>
+        <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                BorderBrush="#FFE1E1E1" BorderThickness="0,1,0,0" Padding="16,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Left" x:Name="TestButton" Content="Test lights" Width="100" Padding="0,5"
+                        Click="Test_Click"
+                        ToolTip="Saves these settings, then lights each fixture in turn — red, green, blue, white — so you can check which light is which and that its channels are in order"/>
+                <TextBlock DockPanel.Dock="Left" x:Name="TestStatusText" Margin="10,0,0,0" Foreground="Gray"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Width="80" Padding="0,5" Margin="0,0,8,0" IsCancel="True"/>
+                    <Button Content="Save" Width="80" Padding="0,5" IsDefault="True" Click="Save_Click"/>
                 </StackPanel>
-            </GroupBox>
-
-            <GroupBox Header="Colour behaviour" Padding="8" Margin="0,10,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="36"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Label Grid.Row="0" Grid.Column="0" Content="Fade time (ms):"/>
-                    <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="FadeBox" Margin="0,2" VerticalContentAlignment="Center"
-                             ToolTip="How long a slide change takes to fade. Follow screen uses its own smoothing setting instead."/>
-
-                    <Label Grid.Row="1" Grid.Column="0" Content="Brightness:"/>
-                    <Slider Grid.Row="1" Grid.Column="1" x:Name="BrightnessSlider" Minimum="0" Maximum="100"
-                            VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
-                    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="BrightnessValue" VerticalAlignment="Center" TextAlignment="Right"/>
-
-                    <Label Grid.Row="2" Grid.Column="0" Content="Saturation boost:"/>
-                    <Slider Grid.Row="2" Grid.Column="1" x:Name="SaturationSlider" Minimum="0" Maximum="100"
-                            VerticalAlignment="Center" ValueChanged="Slider_ValueChanged"/>
-                    <TextBlock Grid.Row="2" Grid.Column="2" x:Name="SaturationValue" VerticalAlignment="Center" TextAlignment="Right"/>
-
-                    <!-- content as a wrapping TextBlock: the caption is wider than the column -->
-                    <CheckBox Grid.Row="3" Grid.ColumnSpan="3" x:Name="FullBrightnessCheck" Margin="4,8,0,2">
-                        <TextBlock Text="Always output colours at full intensity (recommended for stage wash)"
-                                   TextWrapping="Wrap"/>
-                    </CheckBox>
-
-                    <Label Grid.Row="4" Grid.Column="0" Content="No colour found:"/>
-                    <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" x:Name="FallbackBox" Margin="0,2"
-                              ToolTip="What to do when the slide or screen is black &amp; white with no dominant colour">
-                        <ComboBoxItem Tag="keep" Content="Keep the last colour"/>
-                        <ComboBoxItem Tag="off" Content="Fade lights to off"/>
-                        <ComboBoxItem Tag="white" Content="Fade to warm white"/>
-                    </ComboBox>
-                </Grid>
-            </GroupBox>
-
-            <GroupBox Header="Startup" Padding="8" Margin="0,10,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <CheckBox Grid.Row="0" Grid.ColumnSpan="2" x:Name="StartEnabledCheck" Margin="4,2,0,4"
-                              Content="Turn lighting control on when the app starts"/>
-
-                    <Label Grid.Row="1" Grid.Column="0" Content="Selected group:"/>
-                    <ComboBox Grid.Row="1" Grid.Column="1" x:Name="StartupGroupBox" Margin="0,2"
-                              ToolTip="Which group the main window's controls act on when the app opens. Every group still runs on its own source either way."/>
-
-                    <Label Grid.Row="2" Grid.Column="0" Content="Recall scene:"/>
-                    <ComboBox Grid.Row="2" Grid.Column="1" x:Name="StartupSceneBox" Margin="0,2"
-                              ToolTip="A scene to apply on launch, so every service opens on the same look regardless of how the last one ended"/>
-                </Grid>
-            </GroupBox>
-
-        </StackPanel>
-
-        <!-- Column 2: what the lights follow — the screen, and the music -->
-        <StackPanel Grid.Row="0" Grid.Column="2">
-
-            <GroupBox Header="Screen capture (Follow screen)" Padding="8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Label Grid.Row="0" Grid.Column="0" Content="Display:"/>
-                    <ComboBox Grid.Row="0" Grid.Column="1" x:Name="CaptureDisplayBox" Margin="0,2"
-                              ToolTip="The screen to sample. Pick the one showing the audience/main output."/>
-
-                    <Label Grid.Row="1" Grid.Column="0" Content="Smoothing (ms):"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="SmoothingBox" Margin="0,2" VerticalContentAlignment="Center"
-                             ToolTip="How quickly the lights chase the picture. Higher is calmer, lower is snappier."/>
-
-                    <Label Grid.Row="2" Grid.Column="0" Content="Sample rate:"/>
-                    <ComboBox Grid.Row="2" Grid.Column="1" x:Name="CaptureFpsBox" Margin="0,2"
-                              ToolTip="Frames per second sampled from the display">
-                        <ComboBoxItem Tag="15" Content="15 per second (lightest)"/>
-                        <ComboBoxItem Tag="30" Content="30 per second (recommended)"/>
-                        <ComboBoxItem Tag="60" Content="60 per second (smoothest)"/>
-                    </ComboBox>
-
-                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
-                               Text="Samples the screen itself, so animated and video backgrounds drive the lights. The display must be connected and awake — it won't capture a projector that's switched off."/>
-                </Grid>
-            </GroupBox>
-
-            <GroupBox Header="Music reaction (Breathe)" Padding="8" Margin="0,10,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="46"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Label Grid.Row="0" Grid.Column="0" Content="Listen to:"/>
-                    <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioDeviceBox" Margin="0,2"
-                              SelectionChanged="AudioDevice_Changed"
-                              ToolTip="A line feed from the sound desk is much the best input — you choose what's in it."/>
-
-                    <Label Grid.Row="1" Grid.Column="0" Content="Silence below:"/>
-                    <Slider Grid.Row="1" Grid.Column="1" x:Name="AudioGateSlider" Minimum="-80" Maximum="-20"
-                            VerticalAlignment="Center" ValueChanged="AudioGate_Changed"
-                            ToolTip="Anything quieter than this counts as silence. Raise it until talking no longer moves the meter."/>
-                    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="AudioGateValue" VerticalAlignment="Center"
-                               TextAlignment="Right"/>
-
-                    <Label Grid.Row="2" Grid.Column="0" Content="Settle time:"/>
-                    <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioResponseBox" Margin="0,2"
-                              ToolTip="How long the lights take to fall back after a beat. They always rise quickly.">
-                        <ComboBoxItem Tag="250" Content="Snappy (250 ms)"/>
-                        <ComboBoxItem Tag="400" Content="Musical (400 ms) — recommended"/>
-                        <ComboBoxItem Tag="700" Content="Gentle (700 ms)"/>
-                    </ComboBox>
-
-                    <Label Grid.Row="3" Grid.Column="0" Content="Bass level:"/>
-                    <ProgressBar Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioMeter"
-                                 Height="14" Minimum="0" Maximum="100" Margin="0,2"/>
-
-                    <TextBlock Grid.Row="4" Grid.ColumnSpan="3" x:Name="AudioStatusText" Margin="4,6,0,0"
-                               TextWrapping="Wrap"/>
-
-                    <TextBlock Grid.Row="5" Grid.ColumnSpan="3" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
-                               Text="Only the bass is measured, so speech barely registers — but a feed from the desk carrying just the band beats any microphone. Turn breathing on per group in Lights &amp; groups, and save it into a scene so the songs move and the message doesn't."/>
-                </Grid>
-            </GroupBox>
-
-        </StackPanel>
-
-        <!-- Column 3: integrations — other programs, updates, and the settings file -->
-        <StackPanel Grid.Row="0" Grid.Column="4">
-
-            <GroupBox Header="ProPresenter" Padding="8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Label Grid.Row="0" Grid.Column="0" Content="Host:"/>
-                    <TextBox Grid.Row="0" Grid.Column="1" x:Name="HostBox" Margin="0,2" VerticalContentAlignment="Center"/>
-
-                    <Label Grid.Row="1" Grid.Column="0" Content="Port:"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="PortBox" Margin="0,2" VerticalContentAlignment="Center"/>
-
-                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
-                               Text="In ProPresenter: Preferences → Network → Enable Network. Use the port shown there."/>
-                </Grid>
-            </GroupBox>
-
-            <GroupBox Header="Remote control (Stream Deck)" Padding="8" Margin="0,10,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <CheckBox Grid.Row="0" Grid.ColumnSpan="2" x:Name="RemoteEnabledCheck" Margin="4,2,0,4"
-                              Checked="RemoteEnabled_Changed" Unchecked="RemoteEnabled_Changed">
-                        <TextBlock Text="Let Bitfocus Companion / Stream Deck recall scenes" TextWrapping="Wrap"/>
-                    </CheckBox>
-
-                    <Label Grid.Row="1" Grid.Column="0" Content="Port:" x:Name="RemotePortLabel"/>
-                    <TextBox Grid.Row="1" Grid.Column="1" x:Name="RemotePortBox" Margin="0,2"
-                             VerticalContentAlignment="Center"
-                             ToolTip="The port Companion connects to. 7373 unless something else is using it."/>
-
-                    <Label Grid.Row="2" Grid.Column="0" Content="Access key:" x:Name="RemoteKeyLabel"/>
-                    <DockPanel Grid.Row="2" Grid.Column="1" x:Name="RemoteKeyPanel" Margin="0,2">
-                        <Button DockPanel.Dock="Right" x:Name="RemoteKeyButton" Content="New" Width="52"
-                                Margin="6,0,0,0" Click="RemoteKey_Click"
-                                ToolTip="Generate a new key. Companion will need the new URL."/>
-                        <TextBox x:Name="RemoteKeyBox" VerticalContentAlignment="Center"
-                                 ToolTip="Required as ?key=… on every request. Clear it to allow anyone on the network to control the lights."/>
-                    </DockPanel>
-
-                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" x:Name="RemoteHintText" Margin="4,6,0,0"
-                               Foreground="Gray" TextWrapping="Wrap"/>
-                </Grid>
-            </GroupBox>
-
-            <GroupBox Header="Updates" Padding="8" Margin="0,10,0,0">
-                <StackPanel>
-                    <TextBlock x:Name="VersionText" Foreground="Gray" Margin="4,0,0,0"/>
-                    <CheckBox x:Name="AutoCheckUpdatesCheck" Margin="4,8,0,0"
-                              Content="Automatically check for updates on startup"/>
-                    <TextBlock x:Name="UpdateStatusText" Margin="4,6,0,0" TextWrapping="Wrap"
-                               Visibility="Collapsed"/>
-                    <TextBlock x:Name="ReleaseNotesText" Margin="4,4,0,0" Visibility="Collapsed">
-                        <Hyperlink x:Name="ReleaseNotesLink" RequestNavigate="Hyperlink_RequestNavigate">
-                            View release notes
-                        </Hyperlink>
-                    </TextBlock>
-                    <DockPanel Margin="0,8,0,0">
-                        <Button DockPanel.Dock="Left" x:Name="CheckUpdateButton" Content="Check for updates"
-                                Padding="10,5" Click="CheckUpdate_Click"/>
-                        <Button HorizontalAlignment="Right" x:Name="InstallUpdateButton" Content="Install update"
-                                Padding="10,5" Visibility="Collapsed" Click="InstallUpdate_Click"/>
-                    </DockPanel>
-                </StackPanel>
-            </GroupBox>
-
-            <GroupBox Header="Settings file" Padding="8" Margin="0,10,0,0">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Left" x:Name="SaveToFileButton" Content="Save to file…"
-                                Padding="10,5" Click="SaveToFile_Click"
-                                ToolTip="Write these settings, lights and groups to a .json file you can keep or copy to another PC"/>
-                        <Button HorizontalAlignment="Right" x:Name="LoadFromFileButton" Content="Load from file…"
-                                Padding="10,5" Click="LoadFromFile_Click"
-                                ToolTip="Replace all current settings with a previously saved .json file"/>
-                    </DockPanel>
-                    <TextBlock x:Name="SettingsPathText" Margin="4,8,0,0" Foreground="Gray"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-            </GroupBox>
-
-            <TextBlock Margin="4,14,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap">
-                Free &amp; open-source under the MIT license.<LineBreak/>
-                <Hyperlink NavigateUri="https://github.com/tango7nz/slide-colours"
-                           RequestNavigate="Hyperlink_RequestNavigate">Help and Feedback</Hyperlink>
-            </TextBlock>
-
-        </StackPanel>
-
-        <DockPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Margin="0,16,0,0">
-            <Button DockPanel.Dock="Left" x:Name="TestButton" Content="Test lights" Width="100" Padding="0,5"
-                    Click="Test_Click"
-                    ToolTip="Saves these settings, then lights each fixture in turn — red, green, blue, white — so you can check which light is which and that its channels are in order"/>
-            <TextBlock DockPanel.Dock="Left" x:Name="TestStatusText" Margin="10,0,0,0" Foreground="Gray"
-                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Cancel" Width="80" Padding="0,5" Margin="0,0,8,0" IsCancel="True"/>
-                <Button Content="Save" Width="80" Padding="0,5" IsDefault="True" Click="Save_Click"/>
-            </StackPanel>
-        </DockPanel>
-
+            </DockPanel>
+        </Border>
     </Grid>
-    </ScrollViewer>
 </Window>

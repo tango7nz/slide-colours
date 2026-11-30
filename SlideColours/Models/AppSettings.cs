@@ -11,6 +11,11 @@ public class AppSettings
     public string ProPresenterHost { get; set; } = "127.0.0.1";
     public int ProPresenterPort { get; set; } = 64194;
 
+    // Proclaim local remote (Settings -> Remote -> Enable). The port is fixed at 52195.
+    // Follow slide only reads; it does not take control, so the remote password is not used.
+    public string ProclaimHost { get; set; } = "127.0.0.1";
+    public int ProclaimPort { get; set; } = 52195;
+
     // DMX output
     public string Protocol { get; set; } = "artnet";   // artnet | sacn | enttec | xpress
     public string TargetIp { get; set; } = "";         // blank = broadcast (Art-Net) / multicast (sACN)
@@ -78,13 +83,26 @@ public class AppSettings
     public bool FullBrightnessColours { get; set; } = true; // normalise so lights are always at full intensity
     public string Fallback { get; set; } = "keep";     // keep | off | white — used when a slide has no real colour
 
-    // Remote control — lets Bitfocus Companion (Stream Deck) recall scenes and toggle output over
-    // HTTP. Off by default: when on, the listener is reachable from the whole local network.
+    // Remote control — any program that can send a web request (a Stream Deck, for example) can
+    // recall scenes and toggle output over HTTP. Off by default: when on, the listener is
+    // reachable from the whole local network.
     public bool RemoteEnabled { get; set; } = false;
     public int RemotePort { get; set; } = 7373;
 
     /// <summary>Shared secret required as ?key= or an X-Api-Key header. Blank disables the check.</summary>
     public string RemoteKey { get; set; } = "";
+
+    // MIDI — Proclaim lighting signals, and any other note or controller aimed at this app.
+    // Off until a port is chosen. "virtual" creates the Slide Colours loopback and listens on its
+    // B side; "port" listens on a port that already exists.
+
+    /// <summary>off | port | virtual — see <see cref="MidiModes"/>.</summary>
+    public string MidiMode { get; set; } = MidiModes.Off;
+
+    /// <summary>WinMM input name when <see cref="MidiMode"/> is port. Matched by name, not number.</summary>
+    public string MidiPortName { get; set; } = "";
+
+    public List<MidiMapping> MidiMappings { get; set; } = new();
 
     // App behaviour
     public bool StartEnabled { get; set; } = false;
@@ -207,6 +225,18 @@ public class AppSettings
 
         if (StartupSceneId.Length > 0 && !Scenes.Any(s => s.Id == StartupSceneId))
             StartupSceneId = "";
+
+        if (string.IsNullOrWhiteSpace(ProclaimHost))
+            ProclaimHost = "127.0.0.1";
+        if (ProclaimPort is < 1 or > 65535)
+            ProclaimPort = 52195;
+
+        MidiMode = MidiModes.Normalise(MidiMode);
+        MidiPortName ??= "";
+        MidiMappings ??= new List<MidiMapping>();
+        MidiMappings.RemoveAll(m => m is null);
+        foreach (var map in MidiMappings)
+            map.Normalise();
 
         FavouriteColours = NormaliseFavourites(FavouriteColours);
     }

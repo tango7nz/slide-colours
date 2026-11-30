@@ -58,7 +58,7 @@
             <WrapPanel x:Name="FavouritePanel" VerticalAlignment="Center"
                        MaxWidth="220" Margin="8,0,0,0"/>
 
-            <!-- colour source for the selected group: the live slide (needs ProPresenter connected) -->
+            <!-- colour source for the selected group: the live slide (needs ProPresenter or Proclaim) -->
             <Button x:Name="FollowSlideButton" Style="{StaticResource ModeButton}"
                     Content="Follow slide" VerticalAlignment="Center" Margin="8,0,0,0"
                     Click="FollowSlide_Click" ToolTipService.ShowOnDisabled="True"

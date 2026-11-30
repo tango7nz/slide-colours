@@ -1,14 +1,15 @@
 # Slide Colours
 
 Matches your stage lighting to what's on screen. Slide Colours takes the dominant colour of what
-ProPresenter is showing and streams it to your DMX rig — with a small floating on/off toggle you
-can park anywhere on screen. It can follow either **the live slide** or **a display**, the latter
-sampled many times a second so animated and video backgrounds drive the lights like a TV
+ProPresenter or Proclaim is showing and streams it to your DMX rig — with a small floating on/off
+toggle you can park anywhere on screen. It can follow either **the live slide** or **a display**,
+the latter sampled many times a second so animated and video backgrounds drive the lights like a TV
 backlight. Name your lights, group them, and each group runs on its own source — so the front wash
 can follow the screen while the sides hold a colour — then save the whole stage as a **scene** you
-can recall in one click. Groups can also **breathe with the music**, riding their brightness on the
-bass in an audio feed while their colour keeps coming from the screen. It also doubles as a dead-simple standalone DMX
-colour controller when you're not driving it from ProPresenter at all (see
+can recall in one click, from a MIDI signal, or from another program on the network. Groups can
+also **breathe with the music**, riding their brightness on the bass in an audio feed while their
+colour keeps coming from the screen. It also doubles as a dead-simple standalone DMX colour
+controller when you're not driving it from a presentation program at all (see
 [Using it as a plain DMX controller](#using-it-as-a-plain-dmx-controller)).
 
 <p align="center">
@@ -29,11 +30,19 @@ grab `SlideColours.exe` and double-click it. It's fully self-contained, so there
 
 There are two ways to get the colour, and you switch between them on the pill:
 
-**Follow slide** — the original approach, and the lightest.
+**Follow slide** — the original approach, and the lightest. It watches ProPresenter, Proclaim, or both.
 
-1. Listens to ProPresenter's local HTTP API for slide changes (streaming, no polling).
-2. When the slide changes, fetches that slide's thumbnail and finds its dominant colour —
+1. ProPresenter sends slide changes over its local HTTP API (a stream, no polling). Proclaim's
+   local remote is long-polled, and Follow slide only reads it — the remote password is never used
+   and the app never takes control of Proclaim.
+2. When the slide changes, the app fetches that slide's image and finds its dominant colour —
    biased towards vivid, saturated pixels so white lyric text and black backgrounds are ignored.
+
+Both programs can be open together. Whichever one is actually showing a slide supplies the colour,
+and a program that is sitting idle does not wipe the colour coming from the other. Proclaim with
+nothing On Air is a normal clear: the lights fall back until a slide is up. A Proclaim quick screen
+(a blank or a logo) does the same, because the slide image underneath would still be the song or
+the sermon. A moving video arrives as a still on this path — use **Follow screen** for motion.
 
 **Follow screen** — for animated backgrounds.
 
@@ -51,8 +60,12 @@ is on. When toggled off, it stops transmitting so your lighting desk is back in 
 - Windows 10/11 (64-bit). The [downloadable release](#download) is self-contained and needs
   nothing else installed. (Building it yourself framework-dependent instead needs the **.NET 8
   Desktop Runtime** — see [Building from source](#building-from-source).)
-- For **Follow slide**: **ProPresenter 7.9 or later** with the network API enabled:
-  *ProPresenter → Preferences → Network → tick **Enable Network***, then note the **port** shown there.
+- For **Follow slide**, one of these (or both):
+  - **ProPresenter 7.9 or later** with the network API enabled:
+    *ProPresenter → Preferences → Network → tick **Enable Network***, then note the **port** shown there.
+  - **Proclaim** with its local remote switched on:
+    *Proclaim → Settings → Remote → Enable*. The port is **52195** and Proclaim does not let you
+    change it. Reading slides from the same computer needs no password.
 - For **Follow screen**: nothing extra — it uses a display already attached to this PC. (The
   screen must be connected and awake; see [Good to know](#good-to-know).)
 - For **Breathing with the music**: an audio input. Nothing extra if this PC plays the music, but a
@@ -83,8 +96,9 @@ default). From left to right:
   - **Right-click** to edit that swatch: a colour picker opens seeded with its current colour, and
     saving stores the new colour in that slot.
 - **Follow slide** — the selected group tracks the live slide. When highlighted (blue), its colour
-  changes with each new slide. It's **greyed out when ProPresenter isn't connected** (hover it to
-  see why) — that's also your connection indicator.
+  changes with each new slide. It's **greyed out when neither ProPresenter nor Proclaim is
+  connected** (hover it to see why) — that's also your connection indicator. While a slide is
+  coming in, the tooltip names which program it came from.
 - **Follow screen** — the selected group tracks a display continuously instead, so animated
   backgrounds and video come through. Highlighted blue while active; hover it to see which display
   it's watching, or why capture isn't working. Choose the display in **Settings**.
@@ -109,9 +123,9 @@ booth. A broken input puts an **amber outline** on the button that relies on it:
   full-screen app).
 - **Breathe** — the audio input won't open, or has been unplugged. Breathing groups hold at full
   brightness while this is showing, rather than sitting at the bottom of their swing.
-- **Follow slide** — greys out whenever ProPresenter is disconnected, and goes amber on top of that
-  if the selected group was actually relying on it. A group on a manual colour doesn't need
-  ProPresenter, so it isn't flagged as a fault.
+- **Follow slide** — greys out whenever neither program is connected, and goes amber on top of that
+  if the selected group was actually relying on it. A group on a manual colour doesn't need a
+  presentation program, so it isn't flagged as a fault.
 - **The colour circle** — its ring turns amber when DMX isn't reaching your rig. The colour inside
   keeps fading either way, so the ring is the only thing that can tell you it's going nowhere.
 
@@ -126,7 +140,7 @@ starts at. A **group** is a named set of lights that share one colour and one so
 
 Groups all run **at the same time**, each with its own source — so the front wash can follow the
 screen while a side wash holds a fixed blue and a back wash sits off. Set them up in
-**Settings → Lights & groups**, then switch between them with the pill's **Group** picker.
+**Settings → Lights → Lights & groups…**, then switch between them with the pill's **Group** picker.
 
 A light that isn't in any group stays dark. A light in two groups shows the brighter of the two
 (highest-takes-precedence, the same way a lighting desk merges sources).
@@ -162,7 +176,7 @@ between full and a floor you choose, so the lights move with the band. This is d
 picture and only the intensity moves.
 
 Toggle it live for the selected group with the pill's **Breathe** button, or set it up ahead of
-time per group in **Settings → Lights & groups**, under **With the music** — which is also where
+time per group in **Settings → Lights → Lights & groups…**, under **With the music** — which is also where
 the depth lives.
 
 **Depth** is how far the lights drop between beats. 40% means they breathe between 60% and 100%.
@@ -175,7 +189,7 @@ each.
 
 #### Choosing an audio input
 
-Set this in **Settings → Music reaction**. In order of preference:
+Set this in **Settings → Breathe**. In order of preference:
 
 1. **A line feed from the sound desk.** Run an aux, matrix or monitor send into a USB audio
    interface on this PC and pick it as the input. It's electrically clean — no room, no
@@ -214,7 +228,7 @@ click from the pill. Typical set: *Pre-service*, *Worship*, *Message*, *Response
 The workflow is the one a lighting desk uses: get the stage looking right, then save it.
 
 1. Set your groups up live using the pill.
-2. **Settings → Scenes… → Add scene** captures exactly what the lights are doing now.
+2. **Settings → Lights → Scenes… → Add scene** captures exactly what the lights are doing now.
 3. Name it, and hit Save.
 
 From then on, picking that scene from the pill's **Scene** box restores it.
@@ -242,55 +256,51 @@ are. Deleting a group removes it from every scene.
 
 ## Using it as a plain DMX controller
 
-You don't need ProPresenter at all. Manual colour control talks straight to your DMX rig, so the
+You don't need ProPresenter or Proclaim at all. Manual colour control talks straight to your DMX rig, so the
 app works on its own as a tiny always-on-top colour controller — handy for a static wash, quick
-colour checks, or venues that don't run ProPresenter:
+colour checks, or venues that don't run a presentation program:
 
-- Set up your lights once in **Settings** (protocol, universe, then **Lights & groups** — same as below).
+- Set up your lights once in **Settings** (Output for the protocol and universe, then **Lights → Lights & groups…** — same as below).
 - **Left-click a favourite** to hold that colour on the selected group, or **right-click** one to pick
   any colour you like. These drive the lights immediately; there's no slide involved.
 - With several groups you get independent colour control per part of the stage, straight from the pill.
 - Flip the **Output** toggle on to transmit, off to hand control back to your desk.
 
-The only thing that needs ProPresenter is the **Follow slide** button — it stays greyed out when
-ProPresenter isn't connected, but everything else keeps working. So you can install it purely as a
-set-and-forget RGB controller and never enable the network API. **Follow screen** works without
-ProPresenter too: point it at any display and the lights follow whatever is on it.
+The only thing that needs ProPresenter or Proclaim is the **Follow slide** button — it stays greyed out when
+neither is connected, but everything else keeps working. So you can install it purely as a
+set-and-forget RGB controller and never enable a network API. **Follow screen** works without
+either program: point it at any display and the lights follow whatever is on it. MIDI and remote
+control work the same way — they recall scenes and switch the output, and they don't need a
+presentation program either.
 
 ## First-time setup
 
-Click the **cog** → **Settings…**
+Click the **cog** → **Settings…**. Categories run down the left and one page shows on the right.
+**Test lights**, **Cancel**, and **Save** stay pinned along the bottom whichever page you're on.
 
 <p align="center">
   <img src="docs/images/settings.png" width="760"
-       alt="The Slide Colours Settings window in three columns: ProPresenter connection, screen capture and music reaction on the left; DMX output, lights/groups/scenes, colour behaviour and startup in the middle; remote control, updates and the settings file on the right">
+       alt="The Slide Colours Settings window: a category list down the left (Output, Lights, Colour, Startup, Follow screen, Breathe, ProPresenter, Proclaim, MIDI, Remote, Updates, Settings file) and the Lights page on the right, explaining that groups run together and a scene recalls every group's source, colour, and breathe setting">
 </p>
 
-| Setting | Notes |
+| Category | What it holds |
 |---|---|
-| ProPresenter host/port | Usually `127.0.0.1` and the port from Preferences → Network |
-| Protocol | Art-Net, sACN, Enttec USB Pro, or Chauvet Xpress 512 |
-| Target IP | Blank = broadcast (Art-Net) / multicast (sACN). Click **Scan…** to search the network (Art-Net discovery) and pick your node from a list |
-| Universe | Art-Net counts from 0, sACN counts from 1 |
-| Lights & groups | Opens the rig editor — see below. This replaces the single start-channel box from earlier versions |
-| Scenes | Opens the scene editor — saved looks that set every group at once |
-| Display | Which screen **Follow screen** samples. Leave on *Main display* to always use the primary screen, or pick a specific one — normally whichever shows the audience/main output |
-| Smoothing | How quickly the lights chase a moving picture (ms). Higher is calmer, lower is snappier. 400 is a good starting point |
-| Sample rate | Frames per second sampled from the display. 30 is plenty; drop to 15 on a weak PC |
-| Fade time | How long a **slide change** takes to fade (ms). Follow screen uses Smoothing instead |
-| Brightness | Master intensity of the output |
-| Saturation boost | Makes washed-out slide colours punchier on stage |
-| Full intensity | Always drive lights at full brightness regardless of how dark the slide is (recommended) |
-| No colour found | What to do for black/white slides or screens: keep last colour (default), fade off, or warm white |
-| Turn lighting control on at start | Starts transmitting DMX as soon as the app opens, instead of waiting for the Output toggle |
-| Selected group at start | Which group the pill's controls act on when the app opens. *Last used* (default) reopens on whatever you left selected; pick a group to always start there. Every group still runs on its own source either way |
-| Recall scene at start | A scene to apply on launch, so every service opens on the same look regardless of how the last one ended. *Don't recall a scene* (default) leaves the groups as they were left |
-| Remote control | Lets Bitfocus Companion / a Stream Deck recall scenes and toggle output over HTTP — see [Remote control](#remote-control-stream-deck--companion). Off by default |
-| Save to file / Load from file | Writes everything — connection, patch, lights, groups, colour behaviour — to a `.json` you can keep as a backup or carry to another PC. Loading one replaces all current settings (it asks first, and tells you how many lights and groups the file contains) |
+| Output | Protocol: Art-Net, sACN, Enttec DMX USB Pro, or Chauvet Xpress 512. Target IP blank means broadcast (Art-Net) or multicast (sACN); **Scan…** lists Art-Net nodes. Art-Net universes start at 0, sACN at 1. Enttec uses the COM port on this page |
+| Lights | **Lights & groups…** opens the rig editor. **Scenes…** opens saved looks. The page itself explains that every group runs at once, and that a scene remembers each group's source, colour, and whether it breathes |
+| Colour | Fade time for a **slide change** (ms). Follow screen uses its own smoothing instead. Brightness, saturation boost, full intensity (recommended), and what to do when no colour is found: keep the last colour (default), fade off, or warm white |
+| Startup | **Turn lighting control on when the app starts**. **Selected group** is which group the pill acts on at launch — *Last used* reopens where you left it, and every group still runs on its own source. **Recall scene** applies a look on launch so every service opens the same way; *Don't recall a scene* leaves the groups as they were |
+| Follow screen | Which display to sample (leave on *Main display*, or pick the audience/main output), smoothing in ms (400 is a calm start), and sample rate (30 per second is plenty; 15 on a weak PC) |
+| Breathe | Which audio input to listen to, the silence gate, how quickly the lights settle after a beat, and the bass meter. See [Choosing an audio input](#choosing-an-audio-input) |
+| ProPresenter | Host and port. Usually `127.0.0.1` and the port from Preferences → Network |
+| Proclaim | Host and port. Usually `127.0.0.1` and **52195**. Follow slide only watches; nothing On Air, and quick screens, fall back until a real slide is showing |
+| MIDI | Off, listen on a port that already exists, or create a virtual port named Slide Colours. See [MIDI](#midi). Off by default |
+| Remote | Lets other programs recall scenes and switch the output over HTTP. See [Remote control](#remote-control). Off by default |
+| Updates | The version you're running, and check or install a newer one |
+| Settings file | **Save to file…** / **Load from file…** writes everything — connections, patch, lights, groups, scenes, MIDI signals, colour behaviour — to a `.json` you can keep or carry to another PC. Loading one replaces all current settings (it asks first, and tells you how many lights and groups the file contains) |
 
 ### Setting up your lights and groups
 
-In **Settings**, click **Lights & groups…**
+In **Settings → Lights**, click **Lights & groups…**
 
 **Lights** (left) — click **Add light** for each fixture, give it a name you'll recognise on stage,
 and set its **start channel**. The layout is R, G, B — or Dimmer, R, G, B if you tick the
@@ -335,22 +345,54 @@ one channel out still lights up, but shows the wrong colours, which a plain whit
 
 If every light comes up in the right place with the right colours, you're patched correctly.
 
-## Remote control (Stream Deck / Companion)
+## MIDI
 
-Slide Colours can expose a small HTTP API so [Bitfocus Companion](https://bitfocus.io/companion)
-can recall scenes and toggle output from a Stream Deck, alongside your camera and audio buttons.
+Proclaim can attach a lighting signal to a service item and send it as MIDI when that item is
+shown. Slide Colours listens for those signals — and for the same kind of message from anything
+else — and turns a match into a scene recall or an output change. This sits beside Follow slide.
+It does not replace it: Follow slide still takes the colour from the picture, and MIDI is how a
+cue jumps the whole stage to a saved look.
 
-It's **off by default**. Turn it on in **Settings → Remote control (Stream Deck)**.
+It's **off by default**. Turn it on in **Settings → MIDI**.
+
+- **Off** — nothing is listened to.
+- **Listen on an existing port** — pick a MIDI input that is already on this PC. The choice is
+  stored by the port's name, so it survives the port moving to a different number.
+- **Create a virtual port named Slide Colours** — needs
+  [Windows MIDI Services](https://github.com/microsoft/MIDI/releases). The app creates a loopback
+  pair if one of that name is not already there, and then reuses it. Send to **Slide Colours (A)**.
+  This app listens on **Slide Colours (B)**. Restart Proclaim (or whichever program sends) the
+  first time the port appears — it only looks for MIDI devices when it starts. The app does not
+  remove the port when you switch MIDI off.
+
+Each **signal** is one message and one action. The first match wins.
+
+| | |
+|---|---|
+| Kind | Note on, note off, control change, or program change. A note-on with velocity 0 counts as note off |
+| Channel | Any channel, or one of 1–16 |
+| Number | The note, controller, or program, 0–127. A control change matches the controller number, not the value riding on it |
+| Action | Recall a scene, or turn the output on, off, or toggle it |
+
+## Remote control
+
+Slide Colours can expose a small HTTP API so another program can recall scenes and switch the
+output. A Stream Deck is the usual one, through [Bitfocus Companion](https://bitfocus.io/companion)
+or anything else that can send a web request.
+
+It's **off by default**. Turn it on in **Settings → Remote**.
 
 ### Setting it up
 
-1. Tick **Let Bitfocus Companion / Stream Deck recall scenes**, then **Save**. An access key is
-   generated for you the first time.
-2. Click the address shown in Settings — e.g. `http://192.168.1.50:7373/?key=…` — to open it in a
-   browser. That page lists the exact, ready-to-paste URL for every scene you've created. Opening it
-   from Companion's machine is also the quickest way to confirm it can reach the booth PC at all.
-3. In Companion, add a **Generic: HTTP Requests** connection.
-4. On a button, add the action **GET** and paste one of those URLs.
+1. Tick **Let other programs recall scenes and switch the output**, then **Save**. An access key is
+   generated for you the first time. The line under the tick box says the same thing the page is
+   for: it can be used with a Stream Deck, or anything else that can send a web request, and it
+   links to the help page.
+2. Open the address shown there — e.g. `http://192.168.1.50:7373/?key=…` — in a browser. That page
+   lists the exact, ready-to-paste URL for every scene you've created. Opening it from the other
+   machine is also the quickest way to confirm it can reach the booth PC at all.
+3. Point the other program at one of those URLs with method **GET**. In Companion, add a
+   **Generic: HTTP Requests** connection, then on a button add the action **GET** and paste the URL.
 
 ### Endpoints
 
@@ -363,8 +405,8 @@ It's **off by default**. Turn it on in **Settings → Remote control (Stream Dec
 
 Every request needs `?key=yourkey` (or an `X-Api-Key` header) unless you clear the key.
 
-The pill follows along: a scene recalled from Companion appears in the **Scene** box, and
-`/output/…` moves the **Output** toggle, so the app never disagrees with the Stream Deck.
+The pill follows along: a scene recalled over the network appears in the **Scene** box, and
+`/output/…` moves the **Output** toggle, so the app never disagrees with the button that sent it.
 
 Companion's generic HTTP module fires actions but doesn't easily read responses back, so buttons
 won't automatically light up to show the active scene. `/status` returns everything needed if you
@@ -375,20 +417,22 @@ is ever written.
 
 The listener accepts connections from anywhere on your network, so **anyone on the church Wi-Fi who
 knows the address and key can change your stage lighting.** That's the trade-off for driving it from
-a separate Companion machine.
+another machine.
 
 - Keep the access key. Clearing it makes the API open to anyone who can reach the port — Settings
   warns you when it's empty.
-- Use **New** to roll the key if it leaks; Companion buttons then need the new URL.
+- Use **New** to roll the key if it leaks; anything using the old URL then needs the new one.
 - Turn the whole thing off when you're not using it.
 - It's plain HTTP, not HTTPS — fine on a trusted LAN, but don't port-forward it to the internet.
 
 ## Good to know
 
-- In **Follow slide**, colours come from the **slide thumbnail**. If your lyric slides are
+- In **Follow slide**, colours come from the **slide image**. If your lyric slides are
   transparent text with the motion background triggered on ProPresenter's *media layer*, the
-  slide itself has no colour and the "no colour found" fallback applies. Switch to
-  **Follow screen** and it just works, because that samples the finished picture.
+  slide itself has no colour and the "no colour found" fallback applies. Proclaim is the same
+  idea: this path receives a still, and a quick screen such as a blank or a logo clears rather
+  than sampling the song underneath. Switch to **Follow screen** and it samples the finished
+  picture.
 - **Follow screen** needs the display **connected and awake**. It can't capture a projector
   that's switched off, a screen that's asleep, or a machine you're only viewing over Remote
   Desktop. If capture drops out (resolution change, a full-screen app taking over, the lock
@@ -422,9 +466,9 @@ across.** It bundles the .NET 8 runtime, so it runs on a bare, clean Windows 10/
 preinstalled** — ideal for a shared or locked-down machine like a church booth PC. To update it,
 replace the file with a newer release.
 
-To carry your configuration across rather than re-entering it, use **Settings → Save to file…** on
+To carry your configuration across rather than re-entering it, use **Settings → Settings file → Save to file…** on
 the machine that's already set up, copy the `.json` over, and use **Load from file…** on the new
-one. That brings the whole patch — lights, groups, protocol, universe and colour behaviour. The
+one. That brings the whole patch — lights, groups, scenes, MIDI signals, protocol, universe and colour behaviour. The
 pill's on-screen position is deliberately *not* imported, so it can't land off-screen on a machine
 with a different monitor layout.
 
