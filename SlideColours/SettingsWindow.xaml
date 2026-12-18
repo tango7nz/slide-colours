@@ -209,9 +209,10 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="46"/>
+                                <ColumnDefinition Width="56"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
@@ -225,30 +226,38 @@
                                       SelectionChanged="AudioDevice_Changed"
                                       ToolTip="A line feed from the sound desk is much the best input — you choose what's in it."/>
 
-                            <Label Grid.Row="1" Grid.Column="0" Content="Silence below:"/>
-                            <Slider Grid.Row="1" Grid.Column="1" x:Name="AudioGateSlider" Minimum="-80" Maximum="-20"
-                                    VerticalAlignment="Center" ValueChanged="AudioGate_Changed"
-                                    ToolTip="Anything quieter than this counts as silence. Raise it until talking no longer moves the meter."/>
-                            <TextBlock Grid.Row="1" Grid.Column="2" x:Name="AudioGateValue" VerticalAlignment="Center"
+                            <Label Grid.Row="1" Grid.Column="0" Content="Hear up to:"/>
+                            <Slider Grid.Row="1" Grid.Column="1" x:Name="AudioBandSlider" Minimum="80" Maximum="200"
+                                    TickFrequency="10" IsSnapToTickEnabled="True"
+                                    VerticalAlignment="Center" ValueChanged="AudioBand_Changed"
+                                    ToolTip="How high a note still counts as bass. 120 Hz is kick and bass guitar. Raise it to let more of the band through. Speech starts to move the meter above about 200 Hz."/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" x:Name="AudioBandValue" VerticalAlignment="Center"
                                        TextAlignment="Right"/>
 
-                            <Label Grid.Row="2" Grid.Column="0" Content="Settle time:"/>
-                            <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioResponseBox" Margin="0,2"
+                            <Label Grid.Row="2" Grid.Column="0" Content="Silence below:"/>
+                            <Slider Grid.Row="2" Grid.Column="1" x:Name="AudioGateSlider" Minimum="-80" Maximum="-20"
+                                    VerticalAlignment="Center" ValueChanged="AudioGate_Changed"
+                                    ToolTip="Anything quieter than this counts as silence. Raise it until talking no longer moves the meter."/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" x:Name="AudioGateValue" VerticalAlignment="Center"
+                                       TextAlignment="Right"/>
+
+                            <Label Grid.Row="3" Grid.Column="0" Content="Settle time:"/>
+                            <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioResponseBox" Margin="0,2"
                                       ToolTip="How long the lights take to fall back after a beat. They always rise quickly.">
                                 <ComboBoxItem Tag="250" Content="Snappy (250 ms)"/>
                                 <ComboBoxItem Tag="400" Content="Musical (400 ms) — recommended"/>
                                 <ComboBoxItem Tag="700" Content="Gentle (700 ms)"/>
                             </ComboBox>
 
-                            <Label Grid.Row="3" Grid.Column="0" Content="Bass level:"/>
-                            <ProgressBar Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioMeter"
+                            <Label Grid.Row="4" Grid.Column="0" Content="Bass level:"/>
+                            <ProgressBar Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" x:Name="AudioMeter"
                                          Height="14" Minimum="0" Maximum="100" Margin="0,6"/>
 
-                            <TextBlock Grid.Row="4" Grid.ColumnSpan="3" x:Name="AudioStatusText" Margin="4,6,0,0"
+                            <TextBlock Grid.Row="5" Grid.ColumnSpan="3" x:Name="AudioStatusText" Margin="4,6,0,0"
                                        TextWrapping="Wrap"/>
 
-                            <TextBlock Grid.Row="5" Grid.ColumnSpan="3" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
-                                       Text="Only the bass is measured, so speech barely registers — but a feed from the desk carrying just the band beats any microphone. Turn breathing on per group in Lights → Lights &amp; groups…, and save it into a scene so the songs move and the message doesn't."/>
+                            <TextBlock Grid.Row="6" Grid.ColumnSpan="3" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
+                                       Text="Hear up to sets the top of the bass band. 120 Hz is kick and bass guitar, and speech starts to move the meter above about 200 Hz. A feed from the desk carrying just the band beats any microphone. Turn breathing on per group in Lights → Lights &amp; groups…, and save it into a scene so the songs move and the message doesn't."/>
                         </Grid>
                     </StackPanel>
 

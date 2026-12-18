@@ -166,8 +166,9 @@ public class ProclaimClient
 
     /// <summary>
     /// Long-polls until this On Air session ends. A slide image is fetched for each new index.
-    /// A quick screen (blank, logo) clears instead: the image route would still return the song
-    /// or sermon sitting underneath, which is not what the audience is seeing.
+    /// A quick screen (blank, logo, and the other real kinds) clears instead: the image route
+    /// would still return the song or sermon sitting underneath, which is not what the audience
+    /// is seeing. Kind "None" is a normal slide, not a quick screen.
     /// </summary>
     private async Task FollowAsync(string sessionId, CancellationToken ct)
     {
@@ -218,9 +219,7 @@ public class ProclaimClient
     /// <summary>True once this status has been acted on, so the next poll can wait for a change.</summary>
     private async Task<bool> ApplyStatusAsync(string sessionId, JsonElement root, JsonElement status, CancellationToken ct)
     {
-        string quick = Text(status, "quickScreenKind");
-        if (quick.Length == 0)
-            quick = Text(status, "quickScreen");
+        string quick = QuickScreen(status);
         if (quick.Length > 0)
         {
             PublishClear("quick:" + quick);
@@ -321,6 +320,20 @@ public class ProclaimClient
             host = "127.0.0.1";
         int port = _settings.ProclaimPort is >= 1 and <= 65535 ? _settings.ProclaimPort : 52195;
         return $"http://{host}:{port}";
+    }
+
+    /// <summary>
+    /// The quick screen the audience is seeing, or empty when this is an ordinary slide.
+    /// Proclaim's kind enum starts at None, and that value is sent on every normal slide.
+    /// </summary>
+    private static string QuickScreen(JsonElement status)
+    {
+        string quick = Text(status, "quickScreenKind");
+        if (quick.Length == 0)
+            quick = Text(status, "quickScreen");
+        if (quick.Equals("None", StringComparison.OrdinalIgnoreCase))
+            return "";
+        return quick;
     }
 
     /// <summary>Finds a property by name, ignoring case. The spec is PascalCase; the live service is camelCase.</summary>

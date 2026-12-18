@@ -62,6 +62,7 @@
             <Button x:Name="FollowSlideButton" Style="{StaticResource ModeButton}"
                     Content="Follow slide" VerticalAlignment="Center" Margin="8,0,0,0"
                     Click="FollowSlide_Click" ToolTipService.ShowOnDisabled="True"
+                    IsEnabled="False"
                     ToolTip="Match this group to the live slide"/>
 
             <!-- colour source: sample a display continuously, for animated backgrounds -->

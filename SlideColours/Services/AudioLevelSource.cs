@@ -10,10 +10,11 @@ namespace SlideColours.Services;
 /// level rides the intensity of any group set to breathe — the colour is left entirely alone.
 ///
 /// Only the bass band is measured, which is what makes this usable in a room rather than only off a
-/// clean feed. Kick and bass guitar live around 40-120 Hz; speech fundamentals sit above that with
-/// most of their energy higher still, so someone talking near an open mic barely registers. The
-/// level is then measured against a noise gate, so anything below the level you set counts as
-/// silence and the lights simply settle.
+/// clean feed. The bottom is fixed at 40 Hz, under which is rumble. The top follows
+/// <see cref="AppSettings.AudioBandHighHz"/> (80–200 Hz, default 120): kick and bass guitar live
+/// there, and speech fundamentals sit above it with most of their energy higher still, so someone
+/// talking near an open mic barely registers. The level is then measured against a noise gate, so
+/// anything below the level you set counts as silence and the lights simply settle.
 ///
 /// A line feed from the desk is still much the better input — see <see cref="List"/> — because you
 /// choose what's in it. But the band-limiting means a room mic degrades gracefully instead of
@@ -21,9 +22,12 @@ namespace SlideColours.Services;
 /// </summary>
 public class AudioLevelSource : IDisposable
 {
-    /// <summary>The bass band, in Hz. Below this is rumble and handling noise; above it is voice.</summary>
+    /// <summary>Bottom of the bass band, in Hz. Below this is rumble and handling noise.</summary>
     private const double BandLowHz = 40;
-    private const double BandHighHz = 120;
+
+    /// <summary>Top of the bass band. Matches the Hear up to slider on the Breathe page.</summary>
+    private const int BandHighMinHz = 80;
+    private const int BandHighMaxHz = 200;
 
     /// <summary>
     /// How fast the adaptive ceiling falls, in dB per second. The ceiling is what makes the feed's
@@ -62,6 +66,7 @@ public class AudioLevelSource : IDisposable
     private WaveFormat? _format;
     private Biquad? _highPass;
     private Biquad? _lowPass;
+    private int _lowPassHz;
 
     private double _level;
     private double _ceilingDb;
@@ -255,7 +260,8 @@ public class AudioLevelSource : IDisposable
 
             // Fresh filters and a fresh ceiling: state from the previous device means nothing here.
             _highPass = Biquad.HighPass(_format.SampleRate, BandLowHz);
-            _lowPass = Biquad.LowPass(_format.SampleRate, BandHighHz);
+            _lowPassHz = -1;
+            EnsureLowPass();
             lock (_envelope)
             {
                 _level = 0;
@@ -325,7 +331,11 @@ public class AudioLevelSource : IDisposable
 
     private void OnData(object? sender, WaveInEventArgs e)
     {
-        if (_format is not { } format || _highPass == null || _lowPass == null)
+        if (_format is not { } format || _highPass == null)
+            return;
+        EnsureLowPass();
+        Biquad? lowPass = _lowPass;
+        if (lowPass == null)
             return;
 
         int bytesPerSample = format.BitsPerSample / 8;
@@ -346,7 +356,7 @@ public class AudioLevelSource : IDisposable
                 mono += Sample(e.Buffer, offset + c * bytesPerSample, format);
             mono /= channels;
 
-            double bass = _lowPass.Process(_highPass.Process(mono));
+            double bass = lowPass.Process(_highPass.Process(mono));
             sumSquares += bass * bass;
             frames++;
         }
@@ -419,6 +429,27 @@ public class AudioLevelSource : IDisposable
 
     private double Gate() => Math.Clamp(_settings.AudioGateDb, -80, -10);
 
+    private int BandHighHz()
+    {
+        int hz = Math.Clamp(_settings.AudioBandHighHz, BandHighMinHz, BandHighMaxHz);
+        return hz / 10 * 10;
+    }
+
+    /// <summary>
+    /// Rebuilds the low-pass when Hear up to moves. Called from the capture thread, which is the
+    /// only thread that runs the filter, so the new section is in place before the next sample.
+    /// </summary>
+    private void EnsureLowPass()
+    {
+        if (_format == null)
+            return;
+        int hz = BandHighHz();
+        if (_lowPass != null && hz == _lowPassHz)
+            return;
+        _lowPassHz = hz;
+        _lowPass = Biquad.LowPass(_format.SampleRate, hz);
+    }
+
     /// <summary>
     /// Hands the level on, at most 60×/second. Buffers can arrive far faster than that and the
     /// consumer is a 30fps DMX loop, so the extra calls would be pure lock traffic.
@@ -450,7 +481,7 @@ public class AudioLevelSource : IDisposable
     }
 
     /// <summary>
-    /// A second-order section, used here as a 40-120 Hz band built from a high-pass and a low-pass.
+    /// A second-order section. The band is a fixed 40 Hz high-pass plus a low-pass at Hear up to.
     /// Butterworth Q, so the two together are flat across the band. Doubles throughout: at 48 kHz a
     /// 40 Hz corner puts the poles very close to the unit circle, where float loses its footing.
     /// </summary>

@@ -172,6 +172,7 @@ public partial class SettingsWindow : Window
         SelectByTag(CaptureFpsBox, _settings.CaptureFps.ToString(), "30");
 
         PopulateAudioDevices();
+        AudioBandSlider.Value = Math.Clamp(_settings.AudioBandHighHz / 10 * 10, 80, 200);
         AudioGateSlider.Value = Math.Clamp(_settings.AudioGateDb, -80, -20);
         SelectByTag(AudioResponseBox, _settings.AudioResponseMs.ToString(), "400");
 
@@ -360,6 +361,7 @@ public partial class SettingsWindow : Window
     {
         BrightnessValue.Text = $"{(int)BrightnessSlider.Value}%";
         SaturationValue.Text = $"{(int)SaturationSlider.Value}%";
+        AudioBandValue.Text = $"{(int)AudioBandSlider.Value} Hz";
         AudioGateValue.Text = $"{(int)AudioGateSlider.Value} dB";
     }
 
@@ -411,6 +413,18 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
+    /// Hear up to is live for the same reason as the gate: drag it while music plays and the meter
+    /// shows what the new top of the band lets through.
+    /// </summary>
+    private void AudioBand_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loaded)
+            return;
+        _settings.AudioBandHighHz = (int)AudioBandSlider.Value;
+        UpdateSliderLabels();
+    }
+
+    /// <summary>
     /// Runs the meter while this window is open, and forces audio capture on for the duration —
     /// otherwise the gate could only be set after a group was already breathing, which is exactly
     /// the wrong way round.
@@ -427,9 +441,10 @@ public partial class SettingsWindow : Window
             ShowAudioStatus(_audio.Status);
         };
 
-        // The device and gate are applied as they're changed, which means they've already taken
-        // effect if the dialog is then cancelled. Remember them so Cancel still means cancel.
+        // The device, the band and the gate are applied as they're changed, which means they've
+        // already taken effect if the dialog is then cancelled. Remember them so Cancel still means cancel.
         string device = _settings.AudioDeviceId;
+        int bandHz = _settings.AudioBandHighHz;
         int gate = _settings.AudioGateDb;
 
         _audio.SetActive(true);
@@ -441,6 +456,7 @@ public partial class SettingsWindow : Window
             if (DialogResult != true)
             {
                 _settings.AudioDeviceId = device;
+                _settings.AudioBandHighHz = bandHz;
                 _settings.AudioGateDb = gate;
                 _audio.Restart();
             }
@@ -537,9 +553,10 @@ public partial class SettingsWindow : Window
         _settings.CaptureDisplay = SelectedTag(CaptureDisplayBox);
         _settings.CaptureSmoothingMs = smoothingMs;
         _settings.CaptureFps = captureFps;
-        // Device and gate are already live — see AudioDevice_Changed — so only the settle time is
-        // new here, and it's read fresh on every buffer.
+        // Device, band and gate are already live — see AudioDevice_Changed — so only the settle
+        // time is new here, and it's read fresh on every buffer.
         _settings.AudioDeviceId = SelectedTag(AudioDeviceBox);
+        _settings.AudioBandHighHz = (int)AudioBandSlider.Value;
         _settings.AudioGateDb = (int)AudioGateSlider.Value;
         _settings.AudioResponseMs = audioResponseMs;
         _settings.FadeMs = fadeMs;

@@ -343,7 +343,8 @@ public partial class MainWindow : Window
                 ? $"ProPresenter ({_settings.ProPresenterHost}:{_settings.ProPresenterPort}) and Proclaim ({_settings.ProclaimHost}:{_settings.ProclaimPort}) are not connected — slide following unavailable"
                 : source == ColourSources.Slide
                     ? $"{group} is following the live slide" + (from.Length > 0 ? $" from {from}" : "")
-                    : $"Click to match {group} to the live slide";
+                    : "Click to match " + group + " to the live slide"
+                        + (from.Length > 0 ? $". {from} is connected" : "");
 
         FollowScreenButton.IsEnabled = hasGroup;
         // Capture is only open while some group needs it, so a status here always means something

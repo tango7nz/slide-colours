@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using SlideColours.Models;
 using SlideColours.Services;
@@ -11,7 +12,8 @@ namespace SlideColours;
 
 /// <summary>
 /// Editor for the rig: the individual lights and the groups built from them. Edits are made on
-/// copies so Cancel really cancels; Save writes them back and reloads the engine.
+/// copies so Cancel really cancels; Save writes them back and reloads the engine. Find addresses
+/// walks unknown channels on the live output and adds a light for each one you keep.
 /// </summary>
 public partial class RigWindow : Window
 {
@@ -22,6 +24,24 @@ public partial class RigWindow : Window
 
     /// <summary>Set while controls are being populated, so the change handlers don't write back.</summary>
     private bool _suspend;
+
+    /// <summary>True while Find addresses has replaced the light detail fields.</summary>
+    private bool _scanning;
+
+    /// <summary>Start channel currently lit, or 0 when the search has nothing left to try.</summary>
+    private int _scanChannel;
+
+    /// <summary>Last start channel actually shown, so raising Through channel continues forward.</summary>
+    private int _scanReached;
+
+    /// <summary>Last start channel the search will try. Candidates step up from 1.</summary>
+    private int _scanThrough = 64;
+
+    /// <summary>Token of the probe currently on stage. -1 when nothing is being probed.</summary>
+    private int _probeToken = -1;
+
+    /// <summary>Most recent light added by This one during this pass, so Stop can select it.</summary>
+    private Fixture? _lastFound;
 
     public RigWindow(AppSettings settings, LightingEngine engine)
     {
@@ -36,8 +56,14 @@ public partial class RigWindow : Window
         RebuildGroupList(IndexOfActiveGroup());
         RefreshWarnings();
 
+        _engine.AddressProbeColourChanged += OnAddressProbeColour;
+
         // Don't leave a light flashing on stage after this window has gone.
-        Closed += (_, _) => _engine.StopPatchTest();
+        Closed += (_, _) =>
+        {
+            _engine.AddressProbeColourChanged -= OnAddressProbeColour;
+            _engine.StopPatchTest();
+        };
     }
 
     private int IndexOfActiveGroup()
@@ -67,9 +93,12 @@ public partial class RigWindow : Window
         _suspend = true;
         var fixture = SelectedFixture;
 
-        FixtureDetail.IsEnabled = fixture != null;
-        RemoveFixtureButton.IsEnabled = fixture != null;
-        FlashFixtureButton.IsEnabled = fixture != null;
+        bool editing = !_scanning;
+        FixtureDetail.IsEnabled = editing && fixture != null;
+        RemoveFixtureButton.IsEnabled = editing && fixture != null;
+        FlashFixtureButton.IsEnabled = editing && fixture != null;
+        AddFixtureButton.IsEnabled = editing;
+        FindAddressesButton.IsEnabled = editing;
         FixtureNameBox.Text = fixture?.Name ?? "";
         FixtureChannelBox.Text = fixture?.StartChannel.ToString() ?? "";
         FixtureDimmerCheck.IsChecked = fixture?.HasMasterDimmer == true;
@@ -135,6 +164,340 @@ public partial class RigWindow : Window
     {
         if (SelectedFixture is { } fixture)
             _engine.RunPatchTest(new[] { fixture });
+    }
+
+    // --------------------------------------------------------- find addresses
+
+    private int ScanWidth => ScanDimmerRadio.IsChecked == true ? 4 : 3;
+
+    private void FindAddresses_Click(object sender, RoutedEventArgs e)
+    {
+        if (_scanning)
+            return;
+
+        _scanning = true;
+        _lastFound = null;
+        _scanChannel = 0;
+        _scanReached = 0;
+        _probeToken = -1;
+
+        _suspend = true;
+        bool dimmer = SelectedFixture?.HasMasterDimmer ?? true;
+        ScanDimmerRadio.IsChecked = dimmer;
+        ScanRgbRadio.IsChecked = !dimmer;
+        _suspend = false;
+
+        FixtureDetail.Visibility = Visibility.Collapsed;
+        ScanPanel.Visibility = Visibility.Visible;
+        SaveButton.IsDefault = false;
+        ScanAcceptButton.IsDefault = true;
+        // Esc stops the search. Leaving Cancel as IsCancel would close the window anyway,
+        // because that key is handled even after PreviewKeyDown marks it handled.
+        CancelButton.IsCancel = false;
+        LoadFixtureDetail();
+
+        ShowCandidate(NextFree(0));
+    }
+
+    private void ScanAccept_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_scanning || _scanChannel < 1)
+            return;
+
+        int kept = _scanChannel;
+        var fixture = new Fixture
+        {
+            Name = $"Light {_fixtures.Count + 1}",
+            StartChannel = kept,
+            HasMasterDimmer = ScanWidth == 4,
+        };
+        _fixtures.Add(fixture);
+        _lastFound = fixture;
+
+        RebuildFixtureList(_fixtures.Count - 1);
+        RebuildMembership();
+        RefreshWarnings();
+        ShowCandidate(NextFree(kept));
+    }
+
+    private void ScanSkip_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_scanning || _scanChannel < 1)
+            return;
+
+        ShowCandidate(NextFree(_scanChannel));
+    }
+
+    private void ScanBack_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_scanning)
+            return;
+
+        int before = _scanChannel >= 1 ? _scanChannel : _scanThrough + 1;
+        int? previous = PreviousFree(before);
+        if (previous != null)
+            ShowCandidate(previous);
+    }
+
+    private void ScanStop_Click(object sender, RoutedEventArgs e) => StopScan();
+
+    private void ScanLayout_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suspend || !_scanning)
+            return;
+
+        Reanchor(restartSame: true);
+    }
+
+    private void ScanThrough_GotFocus(object sender, RoutedEventArgs e)
+    {
+        // Enter in this box commits the number. It must not also keep the address on stage.
+        if (_scanning)
+            ScanAcceptButton.IsDefault = false;
+    }
+
+    private void ScanThrough_LostFocus(object sender, RoutedEventArgs e) =>
+        ApplyThroughChannel(restoreDefault: true);
+
+    /// <summary>
+    /// Applies Through channel when the box is left, not on each keystroke. "6" on the way to
+    /// "64" would otherwise yank the search back to the start of the universe. Enter while the
+    /// box is focused commits the number and leaves the default button off, so that key doesn't
+    /// also keep the address.
+    /// </summary>
+    private void ApplyThroughChannel(bool restoreDefault)
+    {
+        if (int.TryParse(ScanThroughBox.Text.Trim(), out int through) && through is >= 1 and <= 512)
+            _scanThrough = through;
+
+        _suspend = true;
+        ScanThroughBox.Text = _scanThrough.ToString();
+        _suspend = false;
+
+        if (!_scanning)
+            return;
+
+        if (restoreDefault)
+            ScanAcceptButton.IsDefault = true;
+        Reanchor(restartSame: false);
+    }
+
+    /// <summary>
+    /// Right skips, Left goes back, Esc stops. Enter keeps the current address via the default
+    /// button, except while the through-channel box is focused, where Enter would otherwise keep
+    /// an address the moment the number was being edited.
+    /// </summary>
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_scanning)
+            return;
+
+        if (e.Key == Key.Escape)
+        {
+            StopScan();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.FocusedElement is TextBox)
+        {
+            if (e.Key is Key.Enter or Key.Return)
+            {
+                ApplyThroughChannel(restoreDefault: false);
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Key.Right)
+        {
+            ScanSkip_Click(sender, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Left)
+        {
+            ScanBack_Click(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void OnAddressProbeColour(int token, int step)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!IsLoaded || token != _probeToken || !_scanning || _scanChannel < 1)
+                return;
+
+            string colour = step switch
+            {
+                0 => "red",
+                1 => "green",
+                2 => "blue",
+                3 => "white",
+                _ => "",
+            };
+            if (colour.Length > 0)
+                ShowScanStatus(colour);
+        });
+    }
+
+    /// <summary>
+    /// Keeps the candidate on stage when it still fits, and moves when the layout or the through
+    /// channel has pushed it out of range. A layout change replays the colour cycle so the new
+    /// channel order is visible straight away.
+    /// </summary>
+    private void Reanchor(bool restartSame)
+    {
+        if (CurrentFits())
+        {
+            if (restartSame)
+                ShowCandidate(_scanChannel);
+            else
+                RefreshScanButtons();
+            return;
+        }
+
+        int origin = _scanChannel >= 1 ? _scanChannel : _scanReached;
+        int? next = NextFree(origin) ?? PreviousFree(origin > 0 ? origin : _scanThrough + 1);
+        ShowCandidate(next);
+    }
+
+    private void ShowCandidate(int? start)
+    {
+        if (start is not int channel)
+        {
+            _scanChannel = 0;
+            _probeToken = -1;
+            _engine.StopPatchTest();
+            ScanStatusText.Text = _scanThrough >= 512
+                ? "Nothing left through channel 512."
+                : $"Nothing left through channel {_scanThrough}. Raise Through channel to look further.";
+            RefreshScanButtons();
+            return;
+        }
+
+        _scanChannel = channel;
+        _scanReached = channel;
+        ShowScanStatus("red");
+        RefreshScanButtons();
+        _probeToken = _engine.RunAddressProbe(new Fixture
+        {
+            StartChannel = channel,
+            HasMasterDimmer = ScanWidth == 4,
+        });
+    }
+
+    private void ShowScanStatus(string colour)
+    {
+        int last = _scanChannel + ScanWidth - 1;
+        ScanStatusText.Text = $"Trying ch {_scanChannel}-{last}, {colour}";
+    }
+
+    private void RefreshScanButtons()
+    {
+        bool onCandidate = _scanChannel >= 1;
+        ScanAcceptButton.IsEnabled = onCandidate;
+        ScanSkipButton.IsEnabled = onCandidate;
+        int before = onCandidate ? _scanChannel : _scanThrough + 1;
+        ScanBackButton.IsEnabled = PreviousFree(before) != null;
+    }
+
+    private void StopScan()
+    {
+        if (!_scanning)
+            return;
+
+        _scanning = false;
+        _scanChannel = 0;
+        _probeToken = -1;
+        _engine.StopPatchTest();
+
+        ScanPanel.Visibility = Visibility.Collapsed;
+        FixtureDetail.Visibility = Visibility.Visible;
+        ScanAcceptButton.IsDefault = false;
+        SaveButton.IsDefault = true;
+        CancelButton.IsCancel = true;
+
+        if (_lastFound != null && _fixtures.Contains(_lastFound))
+        {
+            _suspend = true;
+            FixtureList.SelectedIndex = _fixtures.IndexOf(_lastFound);
+            _suspend = false;
+        }
+
+        LoadFixtureDetail();
+
+        if (_lastFound != null)
+        {
+            FixtureNameBox.Focus();
+            FixtureNameBox.SelectAll();
+        }
+    }
+
+    private bool CurrentFits()
+    {
+        if (_scanChannel < 1 || _scanChannel > _scanThrough)
+            return false;
+
+        int width = ScanWidth;
+        return _scanChannel + width - 1 <= 512 && RangeFree(_scanChannel, width);
+    }
+
+    /// <summary>Next aligned start channel above <paramref name="after"/> that no light already occupies.</summary>
+    private int? NextFree(int after)
+    {
+        int width = ScanWidth;
+        int start = after + 1;
+        if (start < 1)
+            start = 1;
+
+        int remainder = (start - 1) % width;
+        if (remainder != 0)
+            start += width - remainder;
+
+        for (; start <= _scanThrough && start + width - 1 <= 512; start += width)
+        {
+            if (RangeFree(start, width))
+                return start;
+        }
+
+        return null;
+    }
+
+    /// <summary>Previous aligned start channel below <paramref name="before"/> that no light already occupies.</summary>
+    private int? PreviousFree(int before)
+    {
+        int width = ScanWidth;
+        int start = before - 1;
+        if (start > _scanThrough)
+            start = _scanThrough;
+        if (start < 1)
+            return null;
+
+        int remainder = (start - 1) % width;
+        if (remainder != 0)
+            start -= remainder;
+
+        for (; start >= 1; start -= width)
+        {
+            if (start <= _scanThrough && start + width - 1 <= 512 && RangeFree(start, width))
+                return start;
+        }
+
+        return null;
+    }
+
+    private bool RangeFree(int start, int width)
+    {
+        int last = start + width - 1;
+        foreach (var fixture in _fixtures)
+        {
+            int fixtureLast = fixture.StartChannel + fixture.ChannelCount - 1;
+            if (start <= fixtureLast && fixture.StartChannel <= last)
+                return false;
+        }
+
+        return true;
     }
 
     private void RemoveFixture_Click(object sender, RoutedEventArgs e)
@@ -403,6 +766,11 @@ public partial class RigWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        // Drop a search or a flash before the rig reloads, so the stage returns to the saved look
+        // instead of holding the last candidate open through the reload.
+        _probeToken = -1;
+        _engine.StopPatchTest();
+
         // Blank names make the group editor and the main window's picker unusable, so fill them in
         // rather than refusing to save.
         for (int i = 0; i < _fixtures.Count; i++)

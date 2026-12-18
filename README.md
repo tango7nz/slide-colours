@@ -200,10 +200,12 @@ Set this in **Settings → Breathe**. In order of preference:
    this machine is the thing playing the music — backing tracks, click, or a video.
 3. **A microphone.** It works, but it hears the room.
 
-Only the **40–120 Hz** band is measured, which is why option 3 is viable at all. Kick and bass
-guitar live there; speech fundamentals sit above it with most of their energy higher still. In
-testing, a 900 Hz tone — squarely in the speech range — moved the level about 2% as much as a 60 Hz
-one. Someone talking near an open mic barely registers; someone thumping the desk still might.
+Rumble below **40 Hz** is ignored. **Hear up to** sets the top of the band, from 80 to 200 Hz,
+and it starts at **120 Hz**. Kick and bass guitar live around there; speech fundamentals sit above
+it with most of their energy higher still, which is why a room microphone can work. In testing
+at that default, a 900 Hz tone — squarely in the speech range — moved the level about 2% as much
+as a 60 Hz one. Someone talking near an open mic barely registers; someone thumping the desk still
+might. Drag **Hear up to** and watch the **Bass level** meter to see what the new top lets through.
 
 **Setting the gate.** *Silence below* is the level under which the feed counts as silence and the
 lights simply settle. Open Settings, watch the **Bass level** meter, and have someone talk near the
@@ -290,7 +292,7 @@ Click the **cog** → **Settings…**. Categories run down the left and one page
 | Colour | Fade time for a **slide change** (ms). Follow screen uses its own smoothing instead. Brightness, saturation boost, full intensity (recommended), and what to do when no colour is found: keep the last colour (default), fade off, or warm white |
 | Startup | **Turn lighting control on when the app starts**. **Selected group** is which group the pill acts on at launch — *Last used* reopens where you left it, and every group still runs on its own source. **Recall scene** applies a look on launch so every service opens the same way; *Don't recall a scene* leaves the groups as they were |
 | Follow screen | Which display to sample (leave on *Main display*, or pick the audience/main output), smoothing in ms (400 is a calm start), and sample rate (30 per second is plenty; 15 on a weak PC) |
-| Breathe | Which audio input to listen to, the silence gate, how quickly the lights settle after a beat, and the bass meter. See [Choosing an audio input](#choosing-an-audio-input) |
+| Breathe | Which audio input to listen to, how high a note still counts as bass (**Hear up to**), the silence gate, how quickly the lights settle after a beat, and the bass meter. See [Choosing an audio input](#choosing-an-audio-input) |
 | ProPresenter | Host and port. Usually `127.0.0.1` and the port from Preferences → Network |
 | Proclaim | Host and port. Usually `127.0.0.1` and **52195**. Follow slide only watches; nothing On Air, and quick screens, fall back until a real slide is showing |
 | MIDI | Off, listen on a port that already exists, or create a virtual port named Slide Colours. See [MIDI](#midi). Off by default |
@@ -330,7 +332,7 @@ you add more.
 
 ### Checking your patch
 
-Two tools, both of which ignore groups and transmit even when the **Output** toggle is off:
+Three tools, all of which ignore groups and transmit even when the **Output** toggle is off:
 
 - **Test lights** (bottom-left of Settings) walks the whole rig **one fixture at a time**, showing
   the name of the light currently lit — *Lighting: Left Front (1 of 3)*. Every other light is held
@@ -339,9 +341,19 @@ Two tools, both of which ignore groups and transmit even when the **Output** tog
 - **Flash** (in *Lights & groups*, next to Add/Remove) does the same for the single selected light.
   It uses the channel **currently typed in the box**, not the saved one — so you can try a channel
   and see where it lands before committing.
+- **Find addresses** (under those buttons) is for a new rig, before the channel numbers are written
+  down. Pick the layout — red, green, blue, or dimmer then those three — and it steps from channel 1
+  up to **Through channel** (64 until you change it), skipping addresses already in the list. Each
+  candidate plays red, green, blue, then holds white at full brightness, with every other channel
+  dark. **This one** adds a light there, **Skip** moves on, **Back** tries the previous candidate,
+  and **Stop** leaves what you kept in the list. Right arrow, Left arrow, Enter, and Esc do the
+  same. Save keeps those lights; Cancel discards them. Wrong colours mean switch the layout, which
+  tries the same channel again. Two lights coming on together share an address: change one of them
+  on the fixture.
 
 Each light steps through **red, green, blue, then white**. The primaries matter: a fixture patched
 one channel out still lights up, but shows the wrong colours, which a plain white flash would hide.
+Find addresses holds on white until you answer.
 
 If every light comes up in the right place with the right colours, you're patched correctly.
 

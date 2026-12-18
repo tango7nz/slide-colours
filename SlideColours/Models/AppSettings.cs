@@ -83,6 +83,12 @@ public class AppSettings
     /// </summary>
     public int AudioResponseMs { get; set; } = 400;
 
+    /// <summary>
+    /// Top of the bass band, in Hz. Notes above this are left out of the level. 120 is kick and
+    /// bass guitar. The bottom of the band stays at 40 Hz. The slider runs from 80 to 200.
+    /// </summary>
+    public int AudioBandHighHz { get; set; } = 120;
+
     // Colour behaviour
     public int FadeMs { get; set; } = 800;
     public int BrightnessPercent { get; set; } = 100;
