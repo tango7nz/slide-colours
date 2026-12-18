@@ -87,7 +87,7 @@
                         <UniformGrid Columns="2">
                             <Button x:Name="RigButton" Content="Lights &amp; groups…"
                                     Padding="10,5" Margin="0,0,4,0" Click="Rig_Click"
-                                    ToolTip="Name each light, patch its channel, and build the groups that drive them"/>
+                                    ToolTip="Name each light, patch its channel or find the addresses on a new rig, and build the groups that drive them"/>
                             <Button x:Name="ScenesButton" Content="Scenes…"
                                     Padding="10,5" Margin="4,0,0,0" Click="Scenes_Click"
                                     ToolTip="Save named looks that set every group at once"/>
@@ -98,7 +98,7 @@
                         <TextBlock Margin="4,10,0,0" Foreground="Gray" TextWrapping="Wrap"
                                    Text="A group is a set of lights that share one job: follow the slide, follow a screen, hold a colour, or stay dark. Every group runs at the same time, so the wash can follow the screen while the front lights stay on a colour you picked."/>
                         <TextBlock Margin="4,8,0,0" Foreground="Gray" TextWrapping="Wrap"
-                                   Text="A scene remembers what every group is doing — its source, its colour, and whether it breathes with the music — and recalls that whole look in one click from the main window, from MIDI, or from remote control. Build the lights and groups first, then save the looks you want to come back to."/>
+                                   Text="A scene remembers what every group is doing — its source, its colour, and whether it breathes with the music — and recalls that whole look in one click from the main window, from MIDI, or from remote control. Build the lights and groups first, then save the looks you want to come back to. On a new rig, Find addresses inside Lights &amp; groups… walks the channels so you can keep each light as it comes on."/>
                     </StackPanel>
 
                     <StackPanel x:Name="PageColour" Visibility="Collapsed">
@@ -305,7 +305,7 @@
                                      ToolTip="Proclaim's local remote port. It is 52195, and Proclaim does not let you change it."/>
 
                             <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Margin="4,6,0,0" Foreground="Gray" TextWrapping="Wrap"
-                                       Text="In Proclaim: Settings → Remote → Enable. Follow slide only watches the slides, so the remote password is not used. Nothing On Air is normal — the lights fall back until a slide is showing. Quick screens such as a blank or a logo do the same. A moving video still needs Follow screen, because this only receives a still of the slide."/>
+                                       Text="In Proclaim: Settings → Remote → Enable. Follow slide only watches the slides, so the remote password is not used. Nothing On Air is normal — Follow slide stays available, and the lights fall back until a slide is showing. A quick screen, whether a blank, a logo, or any of the others, does the same. A moving video still needs Follow screen, because this only receives a still of the slide."/>
                         </Grid>
                     </StackPanel>
 

@@ -40,9 +40,11 @@ There are two ways to get the colour, and you switch between them on the pill:
 
 Both programs can be open together. Whichever one is actually showing a slide supplies the colour,
 and a program that is sitting idle does not wipe the colour coming from the other. Proclaim with
-nothing On Air is a normal clear: the lights fall back until a slide is up. A Proclaim quick screen
-(a blank or a logo) does the same, because the slide image underneath would still be the song or
-the sermon. A moving video arrives as a still on this path — use **Follow screen** for motion.
+nothing On Air is a normal clear: the lights fall back until a slide is up, and **Follow slide**
+stays available the whole time Proclaim's remote is answering. A Proclaim quick screen — a blank,
+a logo, or any of the others — does the same, because the slide image underneath would still be
+the song or the sermon. A moving video arrives as a still on this path — use **Follow screen**
+for motion.
 
 **Follow screen** — for animated backgrounds.
 
@@ -96,9 +98,11 @@ default). From left to right:
   - **Right-click** to edit that swatch: a colour picker opens seeded with its current colour, and
     saving stores the new colour in that slot.
 - **Follow slide** — the selected group tracks the live slide. When highlighted (blue), its colour
-  changes with each new slide. It's **greyed out when neither ProPresenter nor Proclaim is
-  connected** (hover it to see why) — that's also your connection indicator. While a slide is
-  coming in, the tooltip names which program it came from.
+  changes with each new slide. It stays available while ProPresenter or Proclaim is answering.
+  Proclaim counts as answering whenever its remote is up, including when nothing is On Air. It
+  **greys out when neither program is connected** — hover it and the tooltip names the program
+  that is connected, or both addresses when neither is. When the group is following, the tooltip
+  also names where the slide is coming from.
 - **Follow screen** — the selected group tracks a display continuously instead, so animated
   backgrounds and video come through. Highlighted blue while active; hover it to see which display
   it's watching, or why capture isn't working. Choose the display in **Settings**.
@@ -288,7 +292,7 @@ Click the **cog** → **Settings…**. Categories run down the left and one page
 | Category | What it holds |
 |---|---|
 | Output | Protocol: Art-Net, sACN, Enttec DMX USB Pro, or Chauvet Xpress 512. Target IP blank means broadcast (Art-Net) or multicast (sACN); **Scan…** lists Art-Net nodes. Art-Net universes start at 0, sACN at 1. Enttec uses the COM port on this page |
-| Lights | **Lights & groups…** opens the rig editor. **Scenes…** opens saved looks. The page itself explains that every group runs at once, and that a scene remembers each group's source, colour, and whether it breathes |
+| Lights | **Lights & groups…** opens the rig editor, including **Find addresses** for a rig whose channel numbers are still unknown. **Scenes…** opens saved looks. The page itself explains that every group runs at once, and that a scene remembers each group's source, colour, and whether it breathes |
 | Colour | Fade time for a **slide change** (ms). Follow screen uses its own smoothing instead. Brightness, saturation boost, full intensity (recommended), and what to do when no colour is found: keep the last colour (default), fade off, or warm white |
 | Startup | **Turn lighting control on when the app starts**. **Selected group** is which group the pill acts on at launch — *Last used* reopens where you left it, and every group still runs on its own source. **Recall scene** applies a look on launch so every service opens the same way; *Don't recall a scene* leaves the groups as they were |
 | Follow screen | Which display to sample (leave on *Main display*, or pick the audience/main output), smoothing in ms (400 is a calm start), and sample rate (30 per second is plenty; 15 on a weak PC) |
@@ -305,9 +309,11 @@ Click the **cog** → **Settings…**. Categories run down the left and one page
 In **Settings → Lights**, click **Lights & groups…**
 
 **Lights** (left) — click **Add light** for each fixture, give it a name you'll recognise on stage,
-and set its **start channel**. The layout is R, G, B — or Dimmer, R, G, B if you tick the
-master-dimmer box. The list shows the channel range each light occupies, and warns you if two
-lights overlap or a light isn't in any group.
+and set its **start channel**. If those numbers aren't written down yet, **Find addresses**
+(under Add light, Remove, and Flash) walks the rig until each light answers — see
+[Checking your patch](#checking-your-patch). The layout is R, G, B — or Dimmer, R, G, B if you
+tick the master-dimmer box. The list shows the channel range each light occupies, and warns you
+if two lights overlap or a light isn't in any group.
 
 **Groups** (right) — click **Add group**, name it, choose where its colour comes from, whether it
 breathes **with the music**, and tick the lights that belong to it. A light can be in more than one
@@ -315,8 +321,12 @@ group.
 
 <p align="center">
   <img src="docs/images/lights-groups.png" width="760"
-       alt="The Lights and groups editor: five named lights with their DMX channels on the left, groups on the right with a source picker, a &quot;With the music&quot; picker set to breathe, a depth slider, and tick boxes choosing which lights belong to the selected group">
+       alt="The Lights and groups editor: five named lights with their DMX channels on the left, Add light, Remove and Flash along the bottom of that list, groups on the right with a source picker, a With the music picker set to breathe, a depth slider, and tick boxes choosing which lights belong to the selected group">
 </p>
+
+The picture above was taken before **Find addresses** was added. That button sits under Add light,
+Remove, and Flash, and it is the one to use when the channel numbers are still unknown. The rest
+of this window is where you name the lights and put them in groups once you know where they are.
 
 For example:
 
@@ -334,22 +344,25 @@ you add more.
 
 Three tools, all of which ignore groups and transmit even when the **Output** toggle is off:
 
-- **Test lights** (bottom-left of Settings) walks the whole rig **one fixture at a time**, showing
-  the name of the light currently lit — *Lighting: Left Front (1 of 3)*. Every other light is held
-  dark, so you can look at the stage and confirm each name really is the light you think it is.
-  Click again to stop.
-- **Flash** (in *Lights & groups*, next to Add/Remove) does the same for the single selected light.
-  It uses the channel **currently typed in the box**, not the saved one — so you can try a channel
-  and see where it lands before committing.
+- **Test lights** (bottom-left of Settings) saves the settings page, then walks the whole rig
+  **one fixture at a time**, showing the name of the light currently lit — *Lighting: Left Front
+  (1 of 3)*. Every other light is held dark, so you can look at the stage and confirm each name
+  really is the light you think it is. Click again to stop.
+- **Flash** (in *Lights & groups*, next to Add and Remove) does the same for the single selected
+  light. It uses the channel **currently typed in the box**, not the saved one — so you can try a
+  channel and see where it lands before committing.
 - **Find addresses** (under those buttons) is for a new rig, before the channel numbers are written
-  down. Pick the layout — red, green, blue, or dimmer then those three — and it steps from channel 1
-  up to **Through channel** (64 until you change it), skipping addresses already in the list. Each
-  candidate plays red, green, blue, then holds white at full brightness, with every other channel
-  dark. **This one** adds a light there, **Skip** moves on, **Back** tries the previous candidate,
-  and **Stop** leaves what you kept in the list. Right arrow, Left arrow, Enter, and Esc do the
-  same. Save keeps those lights; Cancel discards them. Wrong colours mean switch the layout, which
-  tries the same channel again. Two lights coming on together share an address: change one of them
-  on the fixture.
+  down. Choose **Red, green, blue** or **Dimmer, then red, green, blue**. The search starts at
+  channel 1 and steps by that width. **Through channel** is the last start channel it will try,
+  and it begins at 64. Addresses already in the list are skipped. Each candidate plays red, green,
+  blue, then holds white at full brightness, with every other channel dark. **This one** (Enter)
+  adds a light named Light 1, Light 2, and so on — rename it in the list afterwards. **Skip**
+  (Right arrow) moves on, **Back** (Left arrow) tries the previous candidate, and **Stop** (Esc)
+  leaves what you kept in the list. Enter in the Through channel box sets that number and leaves
+  the candidate on stage where it is. Save keeps the lights you added; Cancel discards them, along
+  with any other unsaved edits in this window. Wrong colours mean switch the layout, which tries
+  the same channel again. Two lights coming on together share an address: change one of them on
+  the fixture.
 
 Each light steps through **red, green, blue, then white**. The primaries matter: a fixture patched
 one channel out still lights up, but shows the wrong colours, which a plain white flash would hide.
@@ -442,8 +455,8 @@ another machine.
 - In **Follow slide**, colours come from the **slide image**. If your lyric slides are
   transparent text with the motion background triggered on ProPresenter's *media layer*, the
   slide itself has no colour and the "no colour found" fallback applies. Proclaim is the same
-  idea: this path receives a still, and a quick screen such as a blank or a logo clears rather
-  than sampling the song underneath. Switch to **Follow screen** and it samples the finished
+  idea: this path receives a still, and a quick screen — a blank, a logo, or any of the others —
+  clears rather than sampling the song underneath. Switch to **Follow screen** and it samples the finished
   picture.
 - **Follow screen** needs the display **connected and awake**. It can't capture a projector
   that's switched off, a screen that's asleep, or a machine you're only viewing over Remote
