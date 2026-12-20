@@ -4,8 +4,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using SlideColours.Models;
 using SlideColours.Services;
+using SlideColours.Ui;
 using WpfCheckBox = System.Windows.Controls.CheckBox;
-using WpfComboBox = System.Windows.Controls.ComboBox;
 using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
 namespace SlideColours;
@@ -101,7 +101,7 @@ public partial class RigWindow : Window
         FindAddressesButton.IsEnabled = editing;
         FixtureNameBox.Text = fixture?.Name ?? "";
         FixtureChannelBox.Text = fixture?.StartChannel.ToString() ?? "";
-        FixtureDimmerCheck.IsChecked = fixture?.HasMasterDimmer == true;
+        ComboBoxes.SelectByTag(FixtureLayoutBox, fixture?.ResolvedLayout ?? FixtureLayouts.Rgb);
 
         _suspend = false;
     }
@@ -122,7 +122,8 @@ public partial class RigWindow : Window
         // and overwriting the text there would fight the user.
         if (int.TryParse(FixtureChannelBox.Text.Trim(), out int channel) && channel is >= 1 and <= 512)
             fixture.StartChannel = channel;
-        fixture.HasMasterDimmer = FixtureDimmerCheck.IsChecked == true;
+        fixture.Layout = ComboBoxes.SelectedTag(FixtureLayoutBox, FixtureLayouts.Rgb);
+        fixture.Normalise();
 
         // Relabel in place rather than rebuilding the list, which would steal focus from the caret.
         if (FixtureList.SelectedItem is ListBoxItem item)
@@ -133,11 +134,16 @@ public partial class RigWindow : Window
 
     private void AddFixture_Click(object sender, RoutedEventArgs e)
     {
-        _fixtures.Add(new Fixture
+        string layout = SelectedFixture?.ResolvedLayout
+            ?? (_fixtures.Count > 0 ? _fixtures[^1].ResolvedLayout : FixtureLayouts.Rgb);
+        var added = new Fixture
         {
             Name = $"Light {_fixtures.Count + 1}",
             StartChannel = NextFreeChannel(),
-        });
+            Layout = layout,
+        };
+        added.Normalise();
+        _fixtures.Add(added);
         RebuildFixtureList(_fixtures.Count - 1);
         RebuildMembership();
         RefreshWarnings();
@@ -168,7 +174,12 @@ public partial class RigWindow : Window
 
     // --------------------------------------------------------- find addresses
 
-    private int ScanWidth => ScanDimmerRadio.IsChecked == true ? 4 : 3;
+    private string ScanLayout =>
+        ScanRgbaRadio.IsChecked == true ? FixtureLayouts.RgbaDimmer8
+        : ScanDimmerRadio.IsChecked == true ? FixtureLayouts.DimmerRgb
+        : FixtureLayouts.Rgb;
+
+    private int ScanWidth => FixtureLayouts.ChannelCount(ScanLayout);
 
     private void FindAddresses_Click(object sender, RoutedEventArgs e)
     {
@@ -182,9 +193,10 @@ public partial class RigWindow : Window
         _probeToken = -1;
 
         _suspend = true;
-        bool dimmer = SelectedFixture?.HasMasterDimmer ?? true;
-        ScanDimmerRadio.IsChecked = dimmer;
-        ScanRgbRadio.IsChecked = !dimmer;
+        string layout = SelectedFixture?.ResolvedLayout ?? FixtureLayouts.DimmerRgb;
+        ScanRgbRadio.IsChecked = layout == FixtureLayouts.Rgb;
+        ScanDimmerRadio.IsChecked = layout == FixtureLayouts.DimmerRgb;
+        ScanRgbaRadio.IsChecked = layout == FixtureLayouts.RgbaDimmer8;
         _suspend = false;
 
         FixtureDetail.Visibility = Visibility.Collapsed;
@@ -209,8 +221,9 @@ public partial class RigWindow : Window
         {
             Name = $"Light {_fixtures.Count + 1}",
             StartChannel = kept,
-            HasMasterDimmer = ScanWidth == 4,
+            Layout = ScanLayout,
         };
+        fixture.Normalise();
         _fixtures.Add(fixture);
         _lastFound = fixture;
 
@@ -380,11 +393,13 @@ public partial class RigWindow : Window
         _scanReached = channel;
         ShowScanStatus("red");
         RefreshScanButtons();
-        _probeToken = _engine.RunAddressProbe(new Fixture
+        var probe = new Fixture
         {
             StartChannel = channel,
-            HasMasterDimmer = ScanWidth == 4,
-        });
+            Layout = ScanLayout,
+        };
+        probe.Normalise();
+        _probeToken = _engine.RunAddressProbe(probe);
     }
 
     private void ShowScanStatus(string colour)
@@ -547,8 +562,8 @@ public partial class RigWindow : Window
         GroupDetail.IsEnabled = group != null;
         RemoveGroupButton.IsEnabled = group != null;
         GroupNameBox.Text = group?.Name ?? "";
-        SelectByTag(GroupSourceBox, group?.Source ?? ColourSources.Slide);
-        SelectByTag(GroupPulseBox, group?.Pulse ?? PulseModes.Off);
+        ComboBoxes.SelectByTag(GroupSourceBox, group?.Source ?? ColourSources.Slide);
+        ComboBoxes.SelectByTag(GroupPulseBox, group?.Pulse ?? PulseModes.Off);
         GroupDepthSlider.Value = group?.PulseDepthPercent ?? 40;
 
         _suspend = false;
@@ -570,8 +585,8 @@ public partial class RigWindow : Window
             return;
 
         group.Name = GroupNameBox.Text;
-        group.Source = SelectedTag(GroupSourceBox);
-        group.Pulse = PulseModes.Normalise(SelectedTag(GroupPulseBox));
+        group.Source = ComboBoxes.SelectedTag(GroupSourceBox, ColourSources.Slide);
+        group.Pulse = PulseModes.Normalise(ComboBoxes.SelectedTag(GroupPulseBox, ColourSources.Slide));
 
         if (GroupList.SelectedItem is ListBoxItem item)
             item.Content = DescribeGroup(group);
@@ -747,22 +762,6 @@ public partial class RigWindow : Window
     }
 
     // ------------------------------------------------------------------ save
-
-    private static void SelectByTag(WpfComboBox box, string tag)
-    {
-        foreach (WpfComboBoxItem item in box.Items)
-        {
-            if ((string)item.Tag == tag)
-            {
-                box.SelectedItem = item;
-                return;
-            }
-        }
-        box.SelectedIndex = 0;
-    }
-
-    private static string SelectedTag(WpfComboBox box) =>
-        (box.SelectedItem as WpfComboBoxItem)?.Tag as string ?? ColourSources.Slide;
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {

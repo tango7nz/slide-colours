@@ -1,6 +1,6 @@
 using SlideColours.Models;
+using SlideColours.Ui;
 using WpfColor = System.Windows.Media.Color;
-using WpfColorConverter = System.Windows.Media.ColorConverter;
 
 namespace SlideColours.Services;
 
@@ -8,7 +8,7 @@ namespace SlideColours.Services;
 /// Owns the DMX output. Every group fades its own colour towards its own target, and while enabled
 /// the merged result is transmitted ~30 times per second.
 /// </summary>
-public class LightingEngine : IDisposable
+public partial class LightingEngine : IDisposable
 {
     private readonly AppSettings _settings;
     private readonly object _sync = new();
@@ -45,53 +45,17 @@ public class LightingEngine : IDisposable
     /// <summary>False while the audio input is broken — see <see cref="SetAudioHealthy"/>.</summary>
     private bool _audioHealthy = true;
 
-    /// <summary>
-    /// Fixtures the patch test is walking, one at a time. Empty when no test is running. These are
-    /// the caller's own <see cref="Fixture"/> objects, so the rig editor can test an edited channel
-    /// before it's been saved.
-    /// </summary>
-    private List<Fixture> _testSequence = new();
-    private DateTime _testStart;
-    private Fixture? _testCurrent;
-    private double _testR, _testG, _testB;
-
-    /// <summary>
-    /// Address search holds the last colour (white) instead of advancing, and lights the candidate
-    /// at full level so a lowered master doesn't hide a fixture. The timed walk used by Test lights
-    /// and Flash leaves both off.
-    /// </summary>
-    private bool _testHoldWhite;
-    private bool _testFullLevel;
-
-    /// <summary>Bumped by each <see cref="RunAddressProbe"/> so a late colour event can be ignored.</summary>
-    private int _testToken;
-    private int _testColourStep = -1;
-
-    /// <summary>Engine-thread copies of the probe state, so events are raised outside the lock.</summary>
-    private bool _probeNotified;
-    private int _colourNotified = -1;
-    private int _tokenNotified;
-
-    /// <summary>How long each fixture is lit for, split evenly between the four test colours.</summary>
-    private const double TestSecondsPerFixture = 2.0;
-
-    /// <summary>
-    /// Red, green, blue then white. Stepping through the primaries proves the channels are in the
-    /// right order — a fixture patched one channel out shows the wrong colours, which a plain white
-    /// flash would hide.
-    /// </summary>
-    private static readonly WpfColor[] TestColours =
-    {
-        WpfColor.FromRgb(255, 0, 0),
-        WpfColor.FromRgb(0, 255, 0),
-        WpfColor.FromRgb(0, 0, 255),
-        WpfColor.FromRgb(255, 255, 255),
-    };
     private WpfColor _lastNotified;
     private bool _lastSending;
     private volatile bool _notifiedOnce;
     private bool _lastScreenNeeded;
     private bool _lastAudioNeeded;
+
+    /// <summary>
+    /// Bumped for every slide image and every clear. An extract that finishes after a newer slide
+    /// has already arrived is dropped, so a slow decode cannot put yesterday's colour back on stage.
+    /// </summary>
+    private int _slideGeneration;
 
     private volatile bool _enabled;
 
@@ -200,8 +164,12 @@ public class LightingEngine : IDisposable
     {
         lock (_sync)
         {
-            var previous = _groups.ToDictionary(g => g.Config.Id);
-            var byId = _settings.Fixtures.ToDictionary(f => f.Id);
+            var previous = new Dictionary<string, GroupState>();
+            foreach (var state in _groups)
+                previous[state.Config.Id] = state;
+            var byId = new Dictionary<string, Fixture>();
+            foreach (var fixture in _settings.Fixtures)
+                byId[fixture.Id] = fixture;
 
             _groups = _settings.Groups.Select(group =>
             {
@@ -240,73 +208,6 @@ public class LightingEngine : IDisposable
     }
 
     /// <summary>
-    /// Lights the given fixtures one at a time — red, green, blue, white — so you can see which
-    /// light is which and that its channels are in the right order. Every other fixture is held
-    /// dark for the duration, and it transmits even when the output toggle is off.
-    ///
-    /// Pass a single fixture to identify one light; pass the whole rig to walk it.
-    /// </summary>
-    public void RunPatchTest(IEnumerable<Fixture> fixtures)
-    {
-        var sequence = fixtures.ToList();
-        lock (_sync)
-        {
-            _testSequence = sequence;
-            _testStart = DateTime.UtcNow;
-            _testHoldWhite = false;
-            _testFullLevel = false;
-        }
-    }
-
-    /// <summary>
-    /// Lights one candidate address at full brightness: red, green, blue, then holds white until
-    /// the next probe or <see cref="StopPatchTest"/>. Every other channel stays dark, and it
-    /// transmits even when output is off. The returned token is echoed by
-    /// <see cref="AddressProbeColourChanged"/>, so a colour event still in flight from the previous
-    /// candidate can be dropped.
-    /// </summary>
-    public int RunAddressProbe(Fixture fixture)
-    {
-        lock (_sync)
-        {
-            _testSequence = new List<Fixture> { fixture };
-            _testStart = DateTime.UtcNow;
-            _testHoldWhite = true;
-            _testFullLevel = true;
-            return ++_testToken;
-        }
-    }
-
-    public void StopPatchTest()
-    {
-        lock (_sync)
-        {
-            _testSequence = new List<Fixture>();
-            _testHoldWhite = false;
-            _testFullLevel = false;
-            _testColourStep = -1;
-        }
-    }
-
-    public bool TestRunning
-    {
-        get { lock (_sync) return _testSequence.Count > 0; }
-    }
-
-    /// <summary>
-    /// Fired as the timed patch test moves to the next fixture; null when it finishes or is stopped.
-    /// An address probe clears this rather than reporting its temporary candidate, so the settings
-    /// window doesn't label that candidate as one of the saved lights.
-    /// </summary>
-    public event Action<Fixture?>? TestFixtureChanged;
-
-    /// <summary>
-    /// Address-probe colour. The first value is the token from <see cref="RunAddressProbe"/>;
-    /// the second is the step: 0 red, 1 green, 2 blue, 3 white. Raised on the engine thread.
-    /// </summary>
-    public event Action<int, int>? AddressProbeColourChanged;
-
-    /// <summary>
     /// Makes the next frame re-raise <see cref="OutputChanged"/> even if nothing moved. The engine
     /// starts before the window exists, so a colour that has already settled — a group holding a
     /// manual colour restored from settings — would otherwise never be announced to a late
@@ -340,7 +241,7 @@ public class LightingEngine : IDisposable
             if (state == null)
                 return;
             state.Config.Source = ColourSources.Manual;
-            state.Config.ManualColour = $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+            state.Config.ManualColour = ColourText.ToHex(colour);
             SetTarget(state, colour.R, colour.G, colour.B, _settings.FadeMs);
         }
         _settings.Save();
@@ -467,11 +368,14 @@ public class LightingEngine : IDisposable
         if (!SlideNeeded)
             return;
 
+        int generation = Interlocked.Increment(ref _slideGeneration);
         Task.Run(() =>
         {
             try
             {
                 WpfColor? dominant = ColorExtractor.Extract(imageBytes);
+                if (generation != Volatile.Read(ref _slideGeneration))
+                    return;
                 if (dominant is { } c)
                     ApplyToSource(ColourSources.Slide, c, _settings.FadeMs);
                 else
@@ -484,7 +388,11 @@ public class LightingEngine : IDisposable
         });
     }
 
-    public void OnSlideCleared() => ApplyFallback(ColourSources.Slide, _settings.FadeMs);
+    public void OnSlideCleared()
+    {
+        Interlocked.Increment(ref _slideGeneration);
+        ApplyFallback(ColourSources.Slide, _settings.FadeMs);
+    }
 
     /// <summary>
     /// A colour sampled from the captured display, already smoothed over time by
@@ -536,7 +444,7 @@ public class LightingEngine : IDisposable
         }
         else if (state.Config.Source == ColourSources.Manual)
         {
-            var colour = ParseColour(state.Config.ManualColour);
+            var colour = ColourText.ParseOrWhite(state.Config.ManualColour);
             SetTarget(state, colour.R, colour.G, colour.B, _settings.FadeMs);
         }
     }
@@ -545,20 +453,6 @@ public class LightingEngine : IDisposable
     {
         state.TgtR = r; state.TgtG = g; state.TgtB = b;
         state.FadeMs = fadeMs;
-    }
-
-    private static WpfColor ParseColour(string? value)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-                return (WpfColor)WpfColorConverter.ConvertFromString(value);
-        }
-        catch
-        {
-            // hand-edited settings file — fall through
-        }
-        return System.Windows.Media.Colors.White;
     }
 
     /// <summary>
@@ -646,27 +540,7 @@ public class LightingEngine : IDisposable
                         : ActiveColourLocked();
                 }
 
-                if (probe)
-                {
-                    // Drop any "Lighting: …" label. The candidate isn't a saved fixture.
-                    if (!_probeNotified)
-                        TestFixtureChanged?.Invoke(null);
-                }
-                else if (!ReferenceEquals(testFixture, _testCurrent) || _probeNotified)
-                {
-                    TestFixtureChanged?.Invoke(testFixture);
-                }
-
-                _probeNotified = probe;
-                _testCurrent = testFixture;
-
-                if (probe && (probeToken != _tokenNotified || colourStep != _colourNotified))
-                {
-                    _tokenNotified = probeToken;
-                    _colourNotified = colourStep;
-                    if (colourStep >= 0)
-                        AddressProbeColourChanged?.Invoke(probeToken, colourStep);
-                }
+                NotifyTestProgress(testFixture, probe, probeToken, colourStep);
 
                 bool sending = Enabled || testFixture != null;
                 if (sending)
@@ -699,55 +573,6 @@ public class LightingEngine : IDisposable
                 OutputError?.Invoke($"Lighting engine error: {ex.Message}");
             }
         }
-    }
-
-    /// <summary>
-    /// Works out which fixture the patch test should be lighting, and in which colour. Returns null
-    /// when no test is running or the sequence has finished. Caller must hold <see cref="_sync"/>.
-    /// </summary>
-    private Fixture? AdvanceTestLocked(DateTime now)
-    {
-        if (_testSequence.Count == 0)
-        {
-            _testColourStep = -1;
-            return null;
-        }
-
-        double elapsed = (now - _testStart).TotalSeconds;
-        int index = (int)(elapsed / TestSecondsPerFixture);
-        if (index >= _testSequence.Count)
-        {
-            // Address search stays on white until the operator answers. The timed walk ends.
-            if (_testHoldWhite)
-            {
-                ApplyTestColour(TestColours.Length - 1);
-                return _testSequence[^1];
-            }
-
-            _testSequence = new List<Fixture>();
-            _testHoldWhite = false;
-            _testFullLevel = false;
-            _testColourStep = -1;
-            return null;
-        }
-
-        // Snap between the four colours rather than fading — crisp steps are much easier to read
-        // off a stage than a slow crossfade.
-        double within = elapsed - index * TestSecondsPerFixture;
-        int step = Math.Clamp(
-            (int)(within / (TestSecondsPerFixture / TestColours.Length)), 0, TestColours.Length - 1);
-        ApplyTestColour(step);
-
-        return _testSequence[index];
-    }
-
-    private void ApplyTestColour(int step)
-    {
-        var colour = TestColours[step];
-        _testR = colour.R;
-        _testG = colour.G;
-        _testB = colour.B;
-        _testColourStep = step;
     }
 
     /// <summary>The colour of the active group. Caller must hold <see cref="_sync"/>.</summary>
@@ -853,9 +678,23 @@ public class LightingEngine : IDisposable
     private void WriteFixture(Fixture fixture, double r, double g, double b, double brightness)
     {
         int i = Math.Clamp(fixture.StartChannel, 1, 512) - 1;
-        double scale = brightness;
+        string layout = fixture.ResolvedLayout;
 
-        if (fixture.HasMasterDimmer)
+        // 8-channel RGBA pars: colour stays pure, the dimmer carries brightness, and amber
+        // takes the yellow that red and green share so white and warm colours use that LED.
+        // Macro, strobe and mode stay at 0 from the cleared frame: no macro, no strobe, RGBA mode.
+        if (layout == FixtureLayouts.RgbaDimmer8)
+        {
+            Merge(i, r);
+            Merge(i + 1, g);
+            Merge(i + 2, b);
+            Merge(i + 3, Math.Min(r, g));
+            Merge(i + 7, 255 * brightness);
+            return;
+        }
+
+        double scale = brightness;
+        if (layout == FixtureLayouts.DimmerRgb)
         {
             Merge(i++, 255 * brightness);
             scale = 1.0; // dimmer handles intensity, colour channels stay pure

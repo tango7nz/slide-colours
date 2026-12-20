@@ -4,11 +4,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using SlideColours.Models;
 using SlideColours.Services;
+using SlideColours.Ui;
 using WpfBrush = System.Windows.Media.Brush;
 using WpfColor = System.Windows.Media.Color;
 using WpfButton = System.Windows.Controls.Button;
 using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
-using WpfColorConverter = System.Windows.Media.ColorConverter;
 
 namespace SlideColours;
 
@@ -121,8 +121,10 @@ public partial class MainWindow : Window
 
         // Something failed unexpectedly and was caught rather than being allowed to close the app.
         // Nothing may be visibly wrong, so the dot on the cog is the only way to know to look.
-        FaultBadge.ToolTip = $"Something went wrong — details are in\n{ErrorLog.FilePath}";
-        if (ErrorLog.Count > 0)
+        FaultBadge.ToolTip = AppSettings.LoadProblem is { } loadProblem
+            ? loadProblem + $"\nDetails are in\n{ErrorLog.FilePath}"
+            : $"Something went wrong — details are in\n{ErrorLog.FilePath}";
+        if (ErrorLog.Count > 0 || AppSettings.LoadProblem != null)
             FaultBadge.Visibility = Visibility.Visible;
         ErrorLog.Written += () => Dispatcher.BeginInvoke(() =>
             FaultBadge.Visibility = Visibility.Visible);
@@ -151,7 +153,7 @@ public partial class MainWindow : Window
         FavouritePanel.Children.Clear();
         for (int i = 0; i < AppSettings.FavouriteCount; i++)
         {
-            var colour = ParseColour(_settings.FavouriteColours[i]);
+            var colour = ColourText.ParseOrBlack(_settings.FavouriteColours[i]);
             var button = new WpfButton
             {
                 Style = (Style)FindResource("SwatchButton"),
@@ -439,7 +441,7 @@ public partial class MainWindow : Window
         if (index < 0 || index >= _settings.FavouriteColours.Length)
             return;
 
-        var picker = new ColourPickerWindow(ParseColour(_settings.FavouriteColours[index])) { Owner = this };
+        var picker = new ColourPickerWindow(ColourText.ParseOrBlack(_settings.FavouriteColours[index])) { Owner = this };
         PositionPickerNearPill(picker);
 
         if (picker.ShowDialog() == true)
@@ -451,7 +453,7 @@ public partial class MainWindow : Window
         if (index < 0 || index >= _settings.FavouriteColours.Length)
             return;
 
-        var colour = ParseColour(_settings.FavouriteColours[index]);
+        var colour = ColourText.ParseOrBlack(_settings.FavouriteColours[index]);
         ApplyColour(colour);
     }
 
@@ -460,7 +462,7 @@ public partial class MainWindow : Window
         if (index < 0 || index >= _settings.FavouriteColours.Length)
             return;
 
-        _settings.FavouriteColours[index] = ToHex(colour);
+        _settings.FavouriteColours[index] = ColourText.ToHex(colour);
         _settings.Save();
         RefreshFavouriteButtons();
     }
@@ -479,26 +481,9 @@ public partial class MainWindow : Window
         for (int i = 0; i < FavouritePanel.Children.Count; i++)
         {
             if (FavouritePanel.Children[i] is WpfButton button)
-                button.Background = new SolidColorBrush(ParseColour(_settings.FavouriteColours[i]));
+                button.Background = new SolidColorBrush(ColourText.ParseOrBlack(_settings.FavouriteColours[i]));
         }
     }
-
-    private static WpfColor ParseColour(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return Colors.Black;
-
-        try
-        {
-            return (WpfColor)WpfColorConverter.ConvertFromString(value);
-        }
-        catch
-        {
-            return Colors.Black;
-        }
-    }
-
-    private static string ToHex(WpfColor color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {

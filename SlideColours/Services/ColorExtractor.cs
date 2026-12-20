@@ -16,8 +16,8 @@ public static class ColorExtractor
     /// <summary>Decodes an encoded image (e.g. a slide thumbnail) and returns its dominant colour.</summary>
     public static WpfColor? Extract(byte[] imageBytes)
     {
-        var frame = BitmapFrame.Create(new MemoryStream(imageBytes),
-            BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        using var stream = new MemoryStream(imageBytes);
+        var frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         var bitmap = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
 
         int width = bitmap.PixelWidth, height = bitmap.PixelHeight;

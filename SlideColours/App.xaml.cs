@@ -42,6 +42,12 @@ public partial class App : System.Windows.Application
                 AppSettings.OverridePath = e.Args[i + 1];
 
         _settings = AppSettings.Load();
+        if (AppSettings.LoadProblem is { } loadProblem)
+        {
+            MessageBox.Show(
+                loadProblem + "\n\nThe damaged file was copied next to the settings as .corrupt. Details are in the error log.",
+                "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
 
         _engine = new LightingEngine(_settings) { Enabled = _settings.StartEnabled };
         _engine.Start();

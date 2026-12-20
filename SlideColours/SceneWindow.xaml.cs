@@ -3,10 +3,10 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using SlideColours.Models;
 using SlideColours.Services;
+using SlideColours.Ui;
 using WpfButton = System.Windows.Controls.Button;
 using WpfCheckBox = System.Windows.Controls.CheckBox;
 using WpfColor = System.Windows.Media.Color;
-using WpfColorConverter = System.Windows.Media.ColorConverter;
 using WpfComboBox = System.Windows.Controls.ComboBox;
 using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
 
@@ -110,8 +110,8 @@ public partial class SceneWindow : Window
                 string colour = entry?.ManualColour ?? group?.ManualColour ?? "#FFFFFF";
                 string pulse = entry?.Pulse ?? group?.Pulse ?? PulseModes.Off;
 
-                SelectByTag(row.SourceBox, source);
-                SetRowColour(row, ParseColour(colour));
+                ComboBoxes.SelectByTag(row.SourceBox, source);
+                SetRowColour(row, ColourText.ParseOrWhite(colour));
                 row.BreatheCheck.IsChecked = pulse == PulseModes.Breathe;
                 row.PulseDepthPercent = entry?.PulseDepthPercent ?? group?.PulseDepthPercent ?? 40;
             }
@@ -294,7 +294,7 @@ public partial class SceneWindow : Window
     private void RefreshRowStates()
     {
         foreach (var row in _rows)
-            row.ColourButton.IsEnabled = SelectedTag(row.SourceBox) == ColourSources.Manual;
+            row.ColourButton.IsEnabled = ComboBoxes.SelectedTag(row.SourceBox, ColourSources.Slide) == ColourSources.Manual;
     }
 
     private void UpdateHint()
@@ -305,9 +305,9 @@ public partial class SceneWindow : Window
             return;
         }
 
-        int screen = _rows.Count(r => SelectedTag(r.SourceBox) == ColourSources.Screen);
-        int manual = _rows.Count(r => SelectedTag(r.SourceBox) == ColourSources.Manual);
-        int off = _rows.Count(r => SelectedTag(r.SourceBox) == ColourSources.Off);
+        int screen = _rows.Count(r => ComboBoxes.SelectedTag(r.SourceBox, ColourSources.Slide) == ColourSources.Screen);
+        int manual = _rows.Count(r => ComboBoxes.SelectedTag(r.SourceBox, ColourSources.Slide) == ColourSources.Manual);
+        int off = _rows.Count(r => ComboBoxes.SelectedTag(r.SourceBox, ColourSources.Slide) == ColourSources.Off);
         int slide = _rows.Count - screen - manual - off;
 
         var parts = new List<string>();
@@ -324,36 +324,6 @@ public partial class SceneWindow : Window
 
     // ------------------------------------------------------------------ save
 
-    private static void SelectByTag(WpfComboBox box, string tag)
-    {
-        foreach (WpfComboBoxItem item in box.Items)
-        {
-            if ((string)item.Tag == tag)
-            {
-                box.SelectedItem = item;
-                return;
-            }
-        }
-        box.SelectedIndex = 0;
-    }
-
-    private static string SelectedTag(WpfComboBox box) =>
-        (box.SelectedItem as WpfComboBoxItem)?.Tag as string ?? ColourSources.Slide;
-
-    private static WpfColor ParseColour(string? value)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-                return (WpfColor)WpfColorConverter.ConvertFromString(value);
-        }
-        catch
-        {
-            // hand-edited settings file — fall through
-        }
-        return Colors.White;
-    }
-
     /// <summary>Writes the on-screen rows back into the scene they were loaded from.</summary>
     private void CommitEditing()
     {
@@ -363,8 +333,8 @@ public partial class SceneWindow : Window
         scene.Groups = _rows.Select(row => new SceneGroupState
         {
             GroupId = row.GroupId,
-            Source = SelectedTag(row.SourceBox),
-            ManualColour = $"#{row.Colour.R:X2}{row.Colour.G:X2}{row.Colour.B:X2}",
+            Source = ComboBoxes.SelectedTag(row.SourceBox, ColourSources.Slide),
+            ManualColour = ColourText.ToHex(row.Colour),
             Pulse = row.BreatheCheck.IsChecked == true ? PulseModes.Breathe : PulseModes.Off,
             PulseDepthPercent = row.PulseDepthPercent,
         }).ToList();

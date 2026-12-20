@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SlideColours.Services;
 
 namespace SlideColours.Models;
 
@@ -160,22 +161,73 @@ public class AppSettings
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SlideColours");
     private static string FilePath => OverridePath ?? Path.Combine(Dir, "settings.json");
 
+    /// <summary>
+    /// Why startup is not using the settings file, or null when the file was missing (first run)
+    /// or loaded cleanly. The pill and a startup message both read this.
+    /// </summary>
+    public static string? LoadProblem { get; private set; }
+
     public static AppSettings Load()
     {
-        AppSettings settings;
+        LoadProblem = null;
+
+        if (!File.Exists(FilePath))
+        {
+            var fresh = new AppSettings();
+            fresh.MigrateRig();
+            return fresh;
+        }
+
+        if (TryRead(FilePath, out var settings, out var error))
+        {
+            settings.MigrateRig();
+            return settings;
+        }
+
+        ErrorLog.Write("settings load", error);
+        KeepCorruptCopy(FilePath);
+
+        string backup = BackupPath(FilePath);
+        if (File.Exists(backup) && TryRead(backup, out settings, out _))
+        {
+            LoadProblem = "The settings file was damaged. Slide Colours restored the previous copy.";
+            settings.MigrateRig();
+            return settings;
+        }
+
+        LoadProblem = "The settings file couldn't be read. Slide Colours started with default settings, so the lights, groups and scenes from that file are not loaded.";
+        settings = new AppSettings();
+        settings.MigrateRig();
+        return settings;
+    }
+
+    private static bool TryRead(string path, out AppSettings settings, out Exception? error)
+    {
+        settings = null!;
+        error = null;
         try
         {
-            settings = File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOpts) ?? new AppSettings()
-                : new AppSettings();
+            settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOpts)
+                ?? throw new InvalidDataException("The settings file is empty.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+            return false;
+        }
+    }
+
+    private static void KeepCorruptCopy(string path)
+    {
+        try
+        {
+            File.Copy(path, path + ".corrupt", overwrite: true);
         }
         catch
         {
-            // corrupt settings file — fall back to defaults
-            settings = new AppSettings();
+            // The damaged file is still in place; failing to copy it aside is not worth a second fault.
         }
-        settings.MigrateRig();
-        return settings;
     }
 
     /// <summary>
@@ -200,6 +252,7 @@ public class AppSettings
                 StartChannel = Math.Clamp(StartChannel, 1, 512),
                 HasMasterDimmer = HasMasterDimmer,
             };
+            fixture.Normalise();
             Fixtures.Add(fixture);
             Groups.Add(new LightGroup
             {
@@ -210,6 +263,16 @@ public class AppSettings
         }
         RigInitialised = true;
 
+        Fixtures.RemoveAll(f => f is null);
+        RepairIds(Fixtures, f => f.Id, (f, id) => f.Id = id);
+        foreach (var fixture in Fixtures)
+        {
+            fixture.StartChannel = Math.Clamp(fixture.StartChannel, 1, 512);
+            fixture.Normalise();
+        }
+
+        Groups.RemoveAll(g => g is null);
+        RepairIds(Groups, g => g.Id, (g, id) => g.Id = id);
         foreach (var group in Groups)
         {
             group.FixtureIds ??= new List<string>();
@@ -227,10 +290,12 @@ public class AppSettings
             StartupGroupId = "";
 
         Scenes ??= new List<Scene>();
+        Scenes.RemoveAll(s => s is null);
+        RepairIds(Scenes, s => s.Id, (s, id) => s.Id = id);
         foreach (var scene in Scenes)
         {
             scene.Groups ??= new List<SceneGroupState>();
-            scene.Groups.RemoveAll(entry => !Groups.Any(g => g.Id == entry.GroupId));
+            scene.Groups.RemoveAll(entry => entry is null || !Groups.Any(g => g.Id == entry.GroupId));
             foreach (var entry in scene.Groups)
             {
                 entry.Source = ColourSources.Normalise(entry.Source);
@@ -242,20 +307,69 @@ public class AppSettings
         if (StartupSceneId.Length > 0 && !Scenes.Any(s => s.Id == StartupSceneId))
             StartupSceneId = "";
 
+        Protocol = NormaliseProtocol(Protocol);
+        Universe = ClampUniverse(Protocol, Universe);
+        if (ProPresenterPort is < 1 or > 65535)
+            ProPresenterPort = 64194;
+        if (string.IsNullOrWhiteSpace(ProPresenterHost))
+            ProPresenterHost = "127.0.0.1";
         if (string.IsNullOrWhiteSpace(ProclaimHost))
             ProclaimHost = "127.0.0.1";
         if (ProclaimPort is < 1 or > 65535)
             ProclaimPort = 52195;
+        if (RemotePort is < 1 or > 65535)
+            RemotePort = 7373;
+
+        FadeMs = Math.Max(0, FadeMs);
+        BrightnessPercent = Math.Clamp(BrightnessPercent, 0, 100);
+        SaturationBoostPercent = Math.Clamp(SaturationBoostPercent, 0, 100);
+        Fallback = Fallback is "off" or "white" ? Fallback : "keep";
+        CaptureFps = Math.Clamp(CaptureFps, 1, 120);
+        CaptureSmoothingMs = Math.Max(0, CaptureSmoothingMs);
+        AudioGateDb = Math.Clamp(AudioGateDb, -80, -10);
+        AudioResponseMs = Math.Clamp(AudioResponseMs, 50, 2000);
+        AudioBandHighHz = Math.Clamp(AudioBandHighHz / 10 * 10, 80, 200);
 
         MidiMode = MidiModes.Normalise(MidiMode);
         MidiPortName ??= "";
         MidiMappings ??= new List<MidiMapping>();
         MidiMappings.RemoveAll(m => m is null);
+        RepairIds(MidiMappings, m => m.Id, (m, id) => m.Id = id);
         foreach (var map in MidiMappings)
             map.Normalise();
 
         FavouriteColours = NormaliseFavourites(FavouriteColours);
     }
+
+    /// <summary>
+    /// Gives every item a unique id. The first holder of a duplicated id keeps it, so groups and
+    /// scenes that already pointed at that id stay attached to the original light or group.
+    /// </summary>
+    private static void RepairIds<T>(List<T> items, Func<T, string> getId, Action<T, string> setId)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            string id = getId(item) ?? "";
+            if (id.Length > 0 && seen.Add(id))
+                continue;
+
+            string fresh = Guid.NewGuid().ToString("N");
+            setId(item, fresh);
+            seen.Add(fresh);
+        }
+    }
+
+    private static string NormaliseProtocol(string? protocol) => protocol switch
+    {
+        "sacn" or "enttec" or "xpress" or "artnet" => protocol,
+        _ => "artnet",
+    };
+
+    /// <summary>Art-Net port addresses are 0–32767. sACN universes are 1–63999.</summary>
+    public static int ClampUniverse(string protocol, int universe) => protocol == "sacn"
+        ? Math.Clamp(universe, 1, 63999)
+        : Math.Clamp(universe, 0, 32767);
 
     /// <summary>
     /// Forces the swatch list to exactly <see cref="FavouriteCount"/> entries, padding from the
@@ -283,17 +397,52 @@ public class AppSettings
             ? StartupGroupId
             : ActiveGroupId;
 
-    public void Save()
+    /// <summary>
+    /// Writes settings.json by replacing it in one step, and keeps the previous file as .bak.
+    /// A crash mid-write therefore leaves either the old file or the new one, never a truncated mix.
+    /// Returns false when the write fails; the in-memory settings are unchanged either way.
+    /// </summary>
+    public bool Save()
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOpts));
+            WriteAtomic(FilePath, JsonSerializer.Serialize(this, JsonOpts));
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // non-fatal: app still works without persisted settings
+            ErrorLog.Write("settings save", ex);
+            return false;
         }
+    }
+
+    /// <summary>Deep copy for a Settings Cancel snapshot. Uses the same JSON as the settings file.</summary>
+    public AppSettings Clone()
+    {
+        var copy = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, JsonOpts), JsonOpts)
+            ?? new AppSettings();
+        copy.MigrateRig();
+        return copy;
+    }
+
+    private static string BackupPath(string path) => path + ".bak";
+
+    /// <summary>
+    /// Writes <paramref name="contents"/> to a sibling temp file, then replaces <paramref name="path"/>.
+    /// The previous file is kept as .bak when it already exists.
+    /// </summary>
+    internal static void WriteAtomic(string path, string contents)
+    {
+        string? dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
+        string tmp = path + ".tmp";
+        File.WriteAllText(tmp, contents);
+        if (File.Exists(path))
+            File.Replace(tmp, path, BackupPath(path), ignoreMetadataErrors: true);
+        else
+            File.Move(tmp, path);
     }
 
     /// <summary>Where settings are being read from and written to, for the Settings window to show.</summary>
@@ -304,7 +453,7 @@ public class AppSettings
     /// Unlike <see cref="Save"/> this reports failures, since the user asked for it explicitly.
     /// </summary>
     public void SaveTo(string path) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOpts));
+        WriteAtomic(path, JsonSerializer.Serialize(this, JsonOpts));
 
     /// <summary>
     /// Reads settings from any path. Throws if the file isn't readable or isn't settings JSON —

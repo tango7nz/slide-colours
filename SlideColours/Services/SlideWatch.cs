@@ -57,7 +57,7 @@ public sealed class SlideWatch
         }
     }
 
-    private void NoteConnection()
+    internal void NoteConnection()
     {
         // A dropped connection keeps the last colour, the same way ProPresenter already did on its
         // own. Forgetting that it was showing lets the other program's clear through afterwards.
@@ -72,7 +72,7 @@ public sealed class SlideWatch
         ConnectionChanged?.Invoke(Connected);
     }
 
-    private void NoteImage(int source, byte[] bytes)
+    internal void NoteImage(int source, byte[] bytes)
     {
         lock (_gate)
         {
@@ -82,7 +82,7 @@ public sealed class SlideWatch
         SlideImageReceived?.Invoke(bytes);
     }
 
-    private void NoteClear(int source)
+    internal void NoteClear(int source)
     {
         bool forward;
         lock (_gate)

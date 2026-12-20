@@ -311,8 +311,10 @@ In **Settings → Lights**, click **Lights & groups…**
 **Lights** (left) — click **Add light** for each fixture, give it a name you'll recognise on stage,
 and set its **start channel**. If those numbers aren't written down yet, **Find addresses**
 (under Add light, Remove, and Flash) walks the rig until each light answers — see
-[Checking your patch](#checking-your-patch). The layout is R, G, B — or Dimmer, R, G, B if you
-tick the master-dimmer box. The list shows the channel range each light occupies, and warns you
+[Checking your patch](#checking-your-patch). The layout is **Red, green, blue**, **Dimmer, then
+red, green, blue**, or **8-channel: red, green, blue, amber, dimmer last**. Use the 8-channel
+layout for an RGBA par whose dimmer is the last channel, such as a Chauvet SlimPAR Quad 6 IRC
+in 8-channel mode. The list shows the channel range each light occupies, and warns you
 if two lights overlap or a light isn't in any group.
 
 **Groups** (right) — click **Add group**, name it, choose where its colour comes from, whether it
@@ -324,9 +326,10 @@ group.
        alt="The Lights and groups editor: five named lights with their DMX channels on the left, Add light, Remove and Flash along the bottom of that list, groups on the right with a source picker, a With the music picker set to breathe, a depth slider, and tick boxes choosing which lights belong to the selected group">
 </p>
 
-The picture above was taken before **Find addresses** was added. That button sits under Add light,
-Remove, and Flash, and it is the one to use when the channel numbers are still unknown. The rest
-of this window is where you name the lights and put them in groups once you know where they are.
+The picture above was taken before **Find addresses** and the layout list were added. Find addresses
+sits under Add light, Remove, and Flash, and it is the one to use when the channel numbers are still
+unknown. Each light's layout is chosen under its start channel. The rest of this window is where you
+name the lights and put them in groups once you know where they are.
 
 For example:
 
@@ -352,21 +355,23 @@ Three tools, all of which ignore groups and transmit even when the **Output** to
   light. It uses the channel **currently typed in the box**, not the saved one — so you can try a
   channel and see where it lands before committing.
 - **Find addresses** (under those buttons) is for a new rig, before the channel numbers are written
-  down. Choose **Red, green, blue** or **Dimmer, then red, green, blue**. The search starts at
-  channel 1 and steps by that width. **Through channel** is the last start channel it will try,
-  and it begins at 64. Addresses already in the list are skipped. Each candidate plays red, green,
-  blue, then holds white at full brightness, with every other channel dark. **This one** (Enter)
-  adds a light named Light 1, Light 2, and so on — rename it in the list afterwards. **Skip**
-  (Right arrow) moves on, **Back** (Left arrow) tries the previous candidate, and **Stop** (Esc)
-  leaves what you kept in the list. Enter in the Through channel box sets that number and leaves
-  the candidate on stage where it is. Save keeps the lights you added; Cancel discards them, along
-  with any other unsaved edits in this window. Wrong colours mean switch the layout, which tries
-  the same channel again. Two lights coming on together share an address: change one of them on
-  the fixture.
+  down. Choose **Red, green, blue**, **Dimmer, then red, green, blue**, or **8-channel: red, green,
+  blue, amber, dimmer last**. The search starts at channel 1 and steps by that width. **Through
+  channel** is the last start channel it will try, and it begins at 64. Addresses already in the
+  list are skipped. Each candidate plays red, green, blue, then holds white at full brightness,
+  with every other channel dark. On the 8-channel layout that includes the dimmer, and the lamp
+  is held in its plain colour mode. **This one** (Enter) adds a light named Light 1, Light 2, and
+  so on — rename it in the list afterwards. **Skip** (Right arrow) moves on, **Back** (Left arrow)
+  tries the previous candidate, and **Stop** (Esc) leaves what you kept in the list. Enter in the
+  Through channel box sets that number and leaves the candidate on stage where it is. Save keeps
+  the lights you added; Cancel discards them, along with any other unsaved edits in this window.
+  A dark light, or the wrong colours, means switch the layout, which tries the same channel again.
+  Two lights coming on together share an address: change one of them on the fixture.
 
 Each light steps through **red, green, blue, then white**. The primaries matter: a fixture patched
 one channel out still lights up, but shows the wrong colours, which a plain white flash would hide.
-Find addresses holds on white until you answer.
+Find addresses holds on white until you answer. On an 8-channel RGBA lamp, white also drives the
+amber channel, and the colour channels stay at full while brightness rides on the dimmer.
 
 If every light comes up in the right place with the right colours, you're patched correctly.
 
@@ -475,6 +480,9 @@ another machine.
   lights so they don't collide with fixtures you drive from a console on the same universe.
 - All groups share one universe. Lights spanning multiple universes aren't supported yet.
 - Settings, your rig, and your ten favourite colours live in `%APPDATA%\SlideColours\settings.json`.
+  Each save keeps the previous file as `settings.json.bak`. If the main file is damaged, Slide Colours
+  restores that copy, or starts with defaults if there isn't one, and says so. The damaged file is
+  kept as `settings.json.corrupt`.
 - **Only one copy runs at a time.** Launching it again tells you it's already running and stops,
   rather than starting a second instance that would fight the first over the same universe.
 - An unexpected fault is written to `%APPDATA%\SlideColours\error.log` and the app keeps running,
