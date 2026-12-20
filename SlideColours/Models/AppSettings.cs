@@ -481,4 +481,112 @@ public class AppSettings
             if (property.CanRead && property.CanWrite)
                 property.SetValue(this, property.GetValue(other));
     }
+
+    /// <summary>
+    /// Copies only the chosen sections out of <paramref name="other"/>. Unchecked sections stay
+    /// as they are. After a partial copy the rig is migrated and membership that no longer
+    /// points at a light or group on this machine is dropped.
+    /// </summary>
+    public void CopySections(AppSettings other, SettingsSections sections)
+    {
+        if (sections == SettingsSections.None)
+            return;
+
+        if (sections == SettingsSections.All)
+        {
+            CopyFrom(other);
+            return;
+        }
+
+        if (sections.HasFlag(SettingsSections.Lights))
+        {
+            Fixtures = other.Fixtures;
+            RigInitialised = true;
+            StartChannel = other.StartChannel;
+            HasMasterDimmer = other.HasMasterDimmer;
+            ColourSource = other.ColourSource;
+        }
+
+        if (sections.HasFlag(SettingsSections.Groups))
+        {
+            Groups = other.Groups;
+            ActiveGroupId = other.ActiveGroupId;
+            StartupGroupId = other.StartupGroupId;
+        }
+
+        if (sections.HasFlag(SettingsSections.Scenes))
+        {
+            Scenes = other.Scenes;
+            StartupSceneId = other.StartupSceneId;
+        }
+
+        if (sections.HasFlag(SettingsSections.Output))
+        {
+            Protocol = other.Protocol;
+            TargetIp = other.TargetIp;
+            Universe = other.Universe;
+            ComPort = other.ComPort;
+        }
+
+        if (sections.HasFlag(SettingsSections.Colour))
+        {
+            FadeMs = other.FadeMs;
+            BrightnessPercent = other.BrightnessPercent;
+            SaturationBoostPercent = other.SaturationBoostPercent;
+            FullBrightnessColours = other.FullBrightnessColours;
+            Fallback = other.Fallback;
+            FavouriteColours = other.FavouriteColours;
+        }
+
+        if (sections.HasFlag(SettingsSections.Startup))
+            StartEnabled = other.StartEnabled;
+
+        if (sections.HasFlag(SettingsSections.Screen))
+        {
+            CaptureDisplay = other.CaptureDisplay;
+            CaptureFps = other.CaptureFps;
+            CaptureSmoothingMs = other.CaptureSmoothingMs;
+        }
+
+        if (sections.HasFlag(SettingsSections.Audio))
+        {
+            AudioDeviceId = other.AudioDeviceId;
+            AudioGateDb = other.AudioGateDb;
+            AudioResponseMs = other.AudioResponseMs;
+            AudioBandHighHz = other.AudioBandHighHz;
+        }
+
+        if (sections.HasFlag(SettingsSections.ProPresenter))
+        {
+            ProPresenterHost = other.ProPresenterHost;
+            ProPresenterPort = other.ProPresenterPort;
+        }
+
+        if (sections.HasFlag(SettingsSections.Proclaim))
+        {
+            ProclaimHost = other.ProclaimHost;
+            ProclaimPort = other.ProclaimPort;
+        }
+
+        if (sections.HasFlag(SettingsSections.Midi))
+        {
+            MidiMode = other.MidiMode;
+            MidiPortName = other.MidiPortName;
+            MidiMappings = other.MidiMappings;
+        }
+
+        if (sections.HasFlag(SettingsSections.Remote))
+        {
+            RemoteEnabled = other.RemoteEnabled;
+            RemotePort = other.RemotePort;
+            RemoteKey = other.RemoteKey;
+        }
+
+        if (sections.HasFlag(SettingsSections.Updates))
+            AutoCheckForUpdates = other.AutoCheckForUpdates;
+
+        MigrateRig();
+        foreach (var group in Groups)
+            group.FixtureIds.RemoveAll(id => Fixtures.All(f => f.Id != id));
+    }
 }

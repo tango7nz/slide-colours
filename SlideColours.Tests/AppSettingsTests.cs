@@ -104,4 +104,70 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(1, AppSettings.ClampUniverse("sacn", 0));
         Assert.Equal(63999, AppSettings.ClampUniverse("sacn", 70000));
     }
+
+    [Fact]
+    public void CopySections_LightsOnlyLeavesTheOtherSettingsAlone()
+    {
+        var current = new AppSettings
+        {
+            RigInitialised = true,
+            FadeMs = 800,
+            Protocol = "artnet",
+            Universe = 2,
+            Fixtures = { new Fixture { Id = "old", Name = "Old", StartChannel = 1 } },
+            Groups = { new LightGroup { Id = "wash", Name = "Wash", FixtureIds = { "old" } } },
+        };
+        current.MigrateRig();
+
+        var incoming = new AppSettings
+        {
+            RigInitialised = true,
+            FadeMs = 200,
+            Protocol = "sacn",
+            Universe = 7,
+            Fixtures = { new Fixture { Id = "new", Name = "New", StartChannel = 9 } },
+            Groups = { new LightGroup { Id = "sides", Name = "Sides", FixtureIds = { "new" } } },
+        };
+        incoming.MigrateRig();
+
+        current.CopySections(incoming, SettingsSections.Lights);
+
+        Assert.Single(current.Fixtures);
+        Assert.Equal("new", current.Fixtures[0].Id);
+        Assert.Equal("Wash", current.Groups[0].Name);
+        Assert.Empty(current.Groups[0].FixtureIds);
+        Assert.Equal(800, current.FadeMs);
+        Assert.Equal("artnet", current.Protocol);
+        Assert.Equal(2, current.Universe);
+    }
+
+    [Fact]
+    public void CopySections_AllReplacesTheRigAndKeepsWindowPositionForTheCaller()
+    {
+        var current = new AppSettings
+        {
+            RigInitialised = true,
+            WindowLeft = 40,
+            WindowTop = 50,
+            Fixtures = { new Fixture { Id = "old", Name = "Old", StartChannel = 1 } },
+        };
+        current.MigrateRig();
+
+        var incoming = new AppSettings
+        {
+            RigInitialised = true,
+            WindowLeft = 900,
+            WindowTop = 800,
+            FadeMs = 120,
+            Fixtures = { new Fixture { Id = "new", Name = "New", StartChannel = 9 } },
+        };
+        incoming.MigrateRig();
+
+        current.CopySections(incoming, SettingsSections.All);
+
+        Assert.Equal("new", current.Fixtures[0].Id);
+        Assert.Equal(120, current.FadeMs);
+        Assert.Equal(900, current.WindowLeft);
+        Assert.Equal(800, current.WindowTop);
+    }
 }

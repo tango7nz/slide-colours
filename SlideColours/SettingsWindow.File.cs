@@ -101,7 +101,7 @@ public partial class SettingsWindow
         // RigInitialised stops MigrateRig from putting the starter light back. A reset clears the rig.
         var defaults = new AppSettings { RigInitialised = true };
         defaults.MigrateRig();
-        ReplaceSettings(defaults);
+        ImportSettings(defaults, SettingsSections.All);
     }
 
     private enum ResetChoice { Cancel, SaveThenReset, ResetOnly }
@@ -172,6 +172,10 @@ public partial class SettingsWindow
 
     private void LoadFromFile_Click(object sender, RoutedEventArgs e)
     {
+        // Keep what's on screen, including unsaved edits, then overlay only the chosen sections.
+        if (!Apply(persist: false))
+            return;
+
         var dialog = new OpenFileDialog
         {
             Title = "Load Slide Colours settings",
@@ -194,30 +198,189 @@ public partial class SettingsWindow
             return;
         }
 
-        var confirm = WpfMessageBox.Show(this,
-            $"Replace all current settings with {Path.GetFileName(dialog.FileName)}?\n\n" +
-            $"This file has {loaded.Fixtures.Count} light(s) in {loaded.Groups.Count} group(s). " +
-            "Your current lights, groups and settings will be overwritten.",
-            "Slide Colours", MessageBoxButton.OKCancel, MessageBoxImage.Question);
-        if (confirm != MessageBoxResult.OK)
+        if (AskImportSections(dialog.FileName, loaded) is not { } sections)
             return;
 
-        ReplaceSettings(loaded);
+        ImportSettings(loaded, sections);
     }
 
     /// <summary>
-    /// Overwrites the live settings with <paramref name="incoming"/> and brings every service that
-    /// reads them back into line. The pill's on-screen position is kept: it belongs to this screen,
-    /// and a file from another machine could otherwise drop it off the edge.
+    /// Lets the operator pick which parts of the file to bring in. All sections start ticked, so
+    /// loading everything is still one click. Returns null when the dialog is cancelled.
     /// </summary>
-    private void ReplaceSettings(AppSettings incoming)
+    private SettingsSections? AskImportSections(string path, AppSettings loaded)
+    {
+        SettingsSections? chosen = null;
+        var window = new Window
+        {
+            Title = "Slide Colours",
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            ResizeMode = ResizeMode.NoResize,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            Background = System.Windows.Media.Brushes.White,
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
+            FontSize = 12,
+        };
+
+        var panel = new StackPanel { Margin = new Thickness(20, 18, 20, 16) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Choose what to load from {Path.GetFileName(path)}. Unchecked sections stay as they are.",
+            TextWrapping = TextWrapping.Wrap,
+            Width = 420,
+            Margin = new Thickness(0, 0, 0, 4),
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"This file has {loaded.Fixtures.Count} light(s) in {loaded.Groups.Count} group(s), " +
+                   $"and {loaded.Scenes.Count} scene(s).",
+            TextWrapping = TextWrapping.Wrap,
+            Width = 420,
+            Foreground = System.Windows.Media.Brushes.Gray,
+            Margin = new Thickness(0, 0, 0, 10),
+        });
+
+        var boxes = new List<(SettingsSections Section, CheckBox Box)>();
+        void AddSection(SettingsSections section, string label)
+        {
+            var box = new CheckBox
+            {
+                Content = label,
+                IsChecked = true,
+                Margin = new Thickness(0, 2, 0, 2),
+            };
+            boxes.Add((section, box));
+            panel.Children.Add(box);
+        }
+
+        AddSection(SettingsSections.Lights, "Lights");
+        AddSection(SettingsSections.Groups, "Groups");
+        AddSection(SettingsSections.Scenes, "Scenes");
+        AddSection(SettingsSections.Output, "DMX output");
+        AddSection(SettingsSections.Colour, "Colour");
+        AddSection(SettingsSections.Startup, "Startup");
+        AddSection(SettingsSections.Screen, "Follow screen");
+        AddSection(SettingsSections.Audio, "Breathe");
+        AddSection(SettingsSections.ProPresenter, "ProPresenter");
+        AddSection(SettingsSections.Proclaim, "Proclaim");
+        AddSection(SettingsSections.Midi, "MIDI");
+        AddSection(SettingsSections.Remote, "Remote control");
+        AddSection(SettingsSections.Updates, "Updates");
+
+        var hint = new TextBlock
+        {
+            Text = "Groups and scenes refer to lights and groups by id. Load lights with groups, and groups with scenes, unless this machine already has the same ids.",
+            TextWrapping = TextWrapping.Wrap,
+            Width = 420,
+            Foreground = System.Windows.Media.Brushes.Gray,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        panel.Children.Add(hint);
+
+        var selectRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 12, 0, 0),
+        };
+        var selectAll = new Button
+        {
+            Content = "Select all",
+            Padding = new Thickness(10, 4, 10, 4),
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        var selectNone = new Button
+        {
+            Content = "Select none",
+            Padding = new Thickness(10, 4, 10, 4),
+        };
+        selectAll.Click += (_, _) =>
+        {
+            foreach (var (_, box) in boxes)
+                box.IsChecked = true;
+        };
+        selectNone.Click += (_, _) =>
+        {
+            foreach (var (_, box) in boxes)
+                box.IsChecked = false;
+        };
+        selectRow.Children.Add(selectAll);
+        selectRow.Children.Add(selectNone);
+        panel.Children.Add(selectRow);
+
+        var import = new Button
+        {
+            Content = "Import",
+            Padding = new Thickness(12, 5, 12, 5),
+            Margin = new Thickness(0, 0, 8, 0),
+            MinWidth = 80,
+            IsDefault = true,
+        };
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            Padding = new Thickness(12, 5, 12, 5),
+            MinWidth = 80,
+            IsCancel = true,
+        };
+
+        void RefreshImportEnabled()
+        {
+            import.IsEnabled = boxes.Any(entry => entry.Box.IsChecked == true);
+        }
+
+        foreach (var (_, box) in boxes)
+        {
+            box.Checked += (_, _) => RefreshImportEnabled();
+            box.Unchecked += (_, _) => RefreshImportEnabled();
+        }
+
+        import.Click += (_, _) =>
+        {
+            SettingsSections sections = SettingsSections.None;
+            foreach (var (section, box) in boxes)
+                if (box.IsChecked == true)
+                    sections |= section;
+            if (sections == SettingsSections.None)
+                return;
+            chosen = sections;
+            window.DialogResult = true;
+        };
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0),
+        };
+        buttons.Children.Add(import);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        window.Content = panel;
+
+        window.ShowDialog();
+        return chosen;
+    }
+
+    /// <summary>
+    /// Overwrites the chosen sections of the live settings with <paramref name="incoming"/> and
+    /// brings every service that reads them back into line. The pill's on-screen position is kept:
+    /// it belongs to this screen, and a file from another machine could otherwise drop it off the edge.
+    /// </summary>
+    private void ImportSettings(AppSettings incoming, SettingsSections sections)
     {
         double left = _settings.WindowLeft, top = _settings.WindowTop;
-        _settings.CopyFrom(incoming);
+        _settings.CopySections(incoming, sections);
         _settings.WindowLeft = left;
         _settings.WindowTop = top;
 
-        _settings.Save();
+        if (!_settings.Save())
+        {
+            WpfMessageBox.Show(this,
+                "Couldn't save settings. The lights will keep using these values until the app closes, but they may not be here next time.",
+                "Slide Colours", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
 
         // The form is filled from the new settings before anything else, so a failure while the
         // services restart cannot leave the window showing the values that were just replaced.

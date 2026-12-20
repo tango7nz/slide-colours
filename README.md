@@ -302,7 +302,7 @@ Click the **cog** → **Settings…**. Categories run down the left and one page
 | MIDI | Off, listen on a port that already exists, or create a virtual port named Slide Colours. See [MIDI](#midi). Off by default |
 | Remote | Lets other programs recall scenes and switch the output over HTTP. See [Remote control](#remote-control). Off by default |
 | Updates | The version you're running, and check or install a newer one |
-| Settings file | **Save to file…** / **Load from file…** writes everything — connections, patch, lights, groups, scenes, MIDI signals, colour behaviour — to a `.json` you can keep or carry to another PC. Loading one replaces all current settings (it asks first, and tells you how many lights and groups the file contains). The path under those buttons opens the folder. **Reset all settings…** removes the lights, groups and scenes, and puts every other setting back to its default. The confirmation offers to save a copy first, or to reset straight away |
+| Settings file | **Save to file…** / **Load from file…** writes everything — connections, patch, lights, groups, scenes, MIDI signals, colour behaviour — to a `.json` you can keep or carry to another PC. Loading one asks which sections to bring in, so you can take just the lights, or lights, groups and scenes, and leave connections and MIDI as they are. Unchecked sections stay as they are. The path under those buttons opens the folder. **Reset all settings…** removes the lights, groups and scenes, and puts every other setting back to its default. The confirmation offers to save a copy first, or to reset straight away |
 
 ### Setting up your lights and groups
 
@@ -501,8 +501,9 @@ replace the file with a newer release.
 
 To carry your configuration across rather than re-entering it, use **Settings → Settings file → Save to file…** on
 the machine that's already set up, copy the `.json` over, and use **Load from file…** on the new
-one. That brings the whole patch — lights, groups, scenes, MIDI signals, protocol, universe and colour behaviour. The
-pill's on-screen position is deliberately *not* imported, so it can't land off-screen on a machine
+one. You can load the whole file, or only the sections you want — for example the lights, or the
+lights, groups and scenes — and leave the rest of this machine's settings alone. The pill's
+on-screen position is deliberately *not* imported, so it can't land off-screen on a machine
 with a different monitor layout.
 
 Prefer a tiny (~1 MB) download instead? Build the *framework-dependent* variant yourself (see

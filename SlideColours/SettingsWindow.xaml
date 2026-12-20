@@ -401,7 +401,7 @@
                                     ToolTip="Write these settings, lights and groups to a .json file you can keep or copy to another PC"/>
                             <Button x:Name="LoadFromFileButton" Content="Load from file…"
                                     Padding="10,5" Click="LoadFromFile_Click"
-                                    ToolTip="Replace all current settings with a previously saved .json file"/>
+                                    ToolTip="Load a previously saved .json file. You can choose which sections to bring in, such as just the lights."/>
                         </StackPanel>
                         <TextBlock x:Name="SettingsPathText" Margin="4,8,0,0" Foreground="Gray"
                                    TextWrapping="Wrap"/>
